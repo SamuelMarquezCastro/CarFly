@@ -18,6 +18,8 @@ VITE_GOOGLE_MAPS_API_KEY=your-google-maps-api-key
 
 Vite geeft variabelen met het voorvoegsel `VITE_` door aan de browser. De key is daarom zichtbaar voor bezoekers. `.env.local` wordt niet naar Git gecommit.
 
+Tijdens development zie je standaard een lokale mockkaart. Klik op **Google Maps inschakelen** om de echte kaart pas te laden wanneer je die nodig hebt. Met **Mockkaart tonen** herstart de pagina in mockmodus. De productiebuild laadt standaard de echte Google-kaart.
+
 Start vervolgens de ontwikkelserver:
 
 ```bash
