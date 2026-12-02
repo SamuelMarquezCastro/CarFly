@@ -53,5 +53,8 @@ export function createFlightControls(car) {
     // Kantelen in bochten en neus omhoog bij stijgen, vloeiend
     car.rotation.z = THREE.MathUtils.damp(car.rotation.z, turn * 0.35, 6, delta)
     car.rotation.x = THREE.MathUtils.damp(car.rotation.x, climb * 0.2, 6, delta)
+
+    // Snelheid doorgeven aan de auto, voor de animaties van wielen en motoren
+    car.userData.speed = speed
   }
 }

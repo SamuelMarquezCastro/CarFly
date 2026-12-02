@@ -92,6 +92,7 @@ export function createScene(canvas) {
     lastTime = time
 
     updateFlight(delta)
+        car.userData.animate(delta)
     carShadow.update(car)
     clouds.update(delta, car.position)
 
