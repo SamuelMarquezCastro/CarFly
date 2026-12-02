@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu'
 
-const MAX_SPEED = 30
-const ACCELERATION = 15
+const MAX_SPEED = 60
+const ACCELERATION = 25
 const TURN_SPEED = 1.5
-const CLIMB_SPEED = 8
-const MAX_HEIGHT = 80
+const CLIMB_SPEED = 20
+const MAX_HEIGHT = 400
 
 export function createFlightControls(car) {
   const keys = new Set()

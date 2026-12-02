@@ -4,17 +4,19 @@ import { createCar } from './car.js'
 import { createFlightControls } from './flight-controls.js'
 import { createCarShadow } from './car-shadow.js'
 import { createClouds } from './clouds.js'
+import { createOsmBuildings } from './osm-buildings.js'
 
 export function createScene(canvas) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x9fd3f5)
-  scene.fog = new THREE.Fog(0x9fd3f5, 40, 160)
+  // Verder kunnen kijken, want een stad is groot
+  scene.fog = new THREE.Fog(0x9fd3f5, 150, 1200)
 
   const camera = new THREE.PerspectiveCamera(
     60,
     window.innerWidth / window.innerHeight,
-    0.1,
-    500,
+    0.5,
+    3000,
   )
   camera.position.set(0, 8, 20)
 
@@ -45,10 +47,21 @@ export function createScene(canvas) {
   const car = createCar()
   scene.add(car)
   const updateFlight = createFlightControls(car)
-    const carShadow = createCarShadow()
+
+  const carShadow = createCarShadow()
   scene.add(carShadow.shadow)
-    const clouds = createClouds()
+
+  const clouds = createClouds()
   scene.add(clouds.clouds)
+
+  const buildings = createOsmBuildings(
+    '/data/mechelen-buildings.geojson',
+    canvas.parentElement,
+  )
+  scene.add(buildings)
+
+  // Start boven de daken van de Grote Markt
+  car.position.y = 40
 
   const cameraGoal = new THREE.Vector3()
   const lookTarget = new THREE.Vector3()
@@ -60,8 +73,8 @@ export function createScene(canvas) {
     lastTime = time
 
     updateFlight(delta)
-        carShadow.update(car)
-        clouds.update(delta, car.position)
+    carShadow.update(car)
+    clouds.update(delta, car.position)
 
     // Camera: 12 achter en 5 boven de auto, en vloeiend daarheen schuiven
     cameraGoal.set(

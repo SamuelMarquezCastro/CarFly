@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 
-const CLOUD_COUNT = 40
-const AREA = 300
+const CLOUD_COUNT = 60
+const AREA = 800
 const WIND_SPEED = 2
 
 export function createClouds() {
@@ -28,7 +28,7 @@ export function createClouds() {
 
     cloud.position.set(
       (Math.random() * 2 - 1) * AREA,
-      25 + Math.random() * 35,
+            150 + Math.random() * 100,
       (Math.random() * 2 - 1) * AREA,
     )
     group.add(cloud)
