@@ -5,18 +5,24 @@ import { createFlightControls } from './flight-controls.js'
 import { createCarShadow } from './car-shadow.js'
 import { createClouds } from './clouds.js'
 import { createOsmBuildings } from './osm-buildings.js'
+import { createPhotoTiles } from './photo-tiles.js'
 
 export function createScene(canvas) {
+  // Met een Cesium ion-token: fotorealistisch. Zonder: OpenStreetMap-blokken.
+  const tilesToken = import.meta.env.VITE_CESIUM_ION_TOKEN
+  const usePhotoTiles = Boolean(tilesToken)
+
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x9fd3f5)
-  // Verder kunnen kijken, want een stad is groot
-  scene.fog = new THREE.Fog(0x9fd3f5, 150, 1200)
+  scene.fog = usePhotoTiles
+    ? new THREE.Fog(0x9fd3f5, 400, 3000)
+    : new THREE.Fog(0x9fd3f5, 150, 1200)
 
   const camera = new THREE.PerspectiveCamera(
     60,
     window.innerWidth / window.innerHeight,
     0.5,
-    3000,
+    5000,
   )
   camera.position.set(0, 8, 20)
 
@@ -25,14 +31,6 @@ export function createScene(canvas) {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.setSize(window.innerWidth, window.innerHeight)
-
-  // Grijze grond als straten; groot genoeg zodat je niet van de rand kan vliegen
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(2000, 2000),
-    new THREE.MeshStandardMaterial({ color: 0x8e9399 }),
-  )
-  ground.rotation.x = -Math.PI / 2
-  scene.add(ground)
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8e9399, 1.5))
 
@@ -50,14 +48,39 @@ export function createScene(canvas) {
   const clouds = createClouds()
   scene.add(clouds.clouds)
 
-  const buildings = createOsmBuildings(
-    '/data/mechelen-buildings.geojson',
-    canvas.parentElement,
-  )
-  scene.add(buildings)
+  let photoTiles = null
 
-  // Start boven de daken van de Grote Markt
-  car.position.y = 40
+  if (usePhotoTiles) {
+    photoTiles = createPhotoTiles({
+      token: tilesToken,
+      camera,
+      renderer,
+      container: canvas.parentElement,
+    })
+    scene.add(photoTiles.group)
+
+    // De nepschaduw ligt op y = 0 en klopt niet met echte gebouwen
+    carShadow.shadow.visible = false
+    // Start ruim boven de daken
+    car.position.y = 80
+  } else {
+    // Grijze grond als straten; groot genoeg zodat je niet van de rand kan vliegen
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(2000, 2000),
+      new THREE.MeshStandardMaterial({ color: 0x8e9399 }),
+    )
+    ground.rotation.x = -Math.PI / 2
+    scene.add(ground)
+
+    const buildings = createOsmBuildings(
+      '/data/mechelen-buildings.geojson',
+      canvas.parentElement,
+    )
+    scene.add(buildings)
+
+    // Start boven de daken van de Grote Markt
+    car.position.y = 40
+  }
 
   const cameraGoal = new THREE.Vector3()
   const lookTarget = new THREE.Vector3()
@@ -84,6 +107,8 @@ export function createScene(canvas) {
     lookTarget.copy(car.position)
     lookTarget.y += 1
     camera.lookAt(lookTarget)
+
+    photoTiles?.update(delta)
 
     renderer.render(scene, camera)
   })
