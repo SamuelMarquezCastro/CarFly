@@ -1,11 +1,26 @@
 # CarFly
 
-Een 3D-project in de browser, gemaakt met [Three.js](https://threejs.org/) en [Vite](https://vite.dev/).
+Een browserproject met een interactieve Google Maps-kaart, gebouwd met [Vite](https://vite.dev/).
 
 ## Starten
 
 ```bash
 npm install
+```
+
+Voor gratis testen kun je een [Google Maps Demo Key](https://developers.google.com/maps/demo-key) aanvragen. Die ondersteunt kaartweergave via de Maps JavaScript API, maar heeft gebruikslimieten en is alleen bedoeld voor prototypes. Een gewone Google Maps API-key vereist een gekoppeld factureringsaccount. Beperk gewone keys in Google Cloud tot de toegestane HTTP-referrers en de Maps JavaScript API.
+
+Kopieer `.env.example` naar `.env.local` (Vite leest `.env.example` zelf niet) en vul je key in:
+
+```env
+VITE_GOOGLE_MAPS_API_KEY=your-google-maps-api-key
+```
+
+Vite geeft variabelen met het voorvoegsel `VITE_` door aan de browser. De key is daarom zichtbaar voor bezoekers. `.env.local` wordt niet naar Git gecommit.
+
+Start vervolgens de ontwikkelserver:
+
+```bash
 npm run dev
 ```
 
