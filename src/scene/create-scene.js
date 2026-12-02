@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import './scene.css'
 import { createCar } from './car.js'
 import { createFlightControls } from './flight-controls.js'
+import { createCarShadow } from './car-shadow.js'
 
 export function createScene(canvas) {
   const scene = new THREE.Scene()
@@ -43,6 +44,8 @@ export function createScene(canvas) {
   const car = createCar()
   scene.add(car)
   const updateFlight = createFlightControls(car)
+    const carShadow = createCarShadow()
+  scene.add(carShadow.shadow)
 
   const cameraGoal = new THREE.Vector3()
   const lookTarget = new THREE.Vector3()
@@ -54,6 +57,7 @@ export function createScene(canvas) {
     lastTime = time
 
     updateFlight(delta)
+        carShadow.update(car)
 
     // Camera: 12 achter en 5 boven de auto, en vloeiend daarheen schuiven
     cameraGoal.set(
