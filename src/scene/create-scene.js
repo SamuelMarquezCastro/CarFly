@@ -3,6 +3,7 @@ import './scene.css'
 import { createCar } from './car.js'
 import { createFlightControls } from './flight-controls.js'
 import { createCarShadow } from './car-shadow.js'
+import { createClouds } from './clouds.js'
 
 export function createScene(canvas) {
   const scene = new THREE.Scene()
@@ -46,6 +47,8 @@ export function createScene(canvas) {
   const updateFlight = createFlightControls(car)
     const carShadow = createCarShadow()
   scene.add(carShadow.shadow)
+    const clouds = createClouds()
+  scene.add(clouds.clouds)
 
   const cameraGoal = new THREE.Vector3()
   const lookTarget = new THREE.Vector3()
@@ -58,6 +61,7 @@ export function createScene(canvas) {
 
     updateFlight(delta)
         carShadow.update(car)
+        clouds.update(delta, car.position)
 
     // Camera: 12 achter en 5 boven de auto, en vloeiend daarheen schuiven
     cameraGoal.set(
