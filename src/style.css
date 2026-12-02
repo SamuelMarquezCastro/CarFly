@@ -1,7 +1,7 @@
 :root {
   font-family: system-ui, sans-serif;
-  color: #ffffff;
-  background: #111827;
+  color: #172a3a;
+  background: #e9eadf;
 }
 
 * {
@@ -16,12 +16,209 @@ body {
   overflow: hidden;
 }
 
-#map {
+#app {
+  position: relative;
   width: 100%;
   height: 100%;
+  isolation: isolate;
+  background: linear-gradient(135deg, #f5f6f1, #e1e9e5);
+}
+
+#map-widget {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  width: clamp(280px, 28vw, 380px);
+}
+
+#map {
+  position: relative;
+  width: 100%;
+  height: clamp(190px, 28vh, 280px);
   display: grid;
   place-items: center;
-  background: #111827;
-  color: #ffffff;
+  overflow: hidden;
+  border: 3px solid #ffffff;
+  border-radius: 0.9rem;
+  background: #e9eadf;
+  color: #172a3a;
   text-align: center;
+  box-shadow: 0 10px 32px rgb(23 42 58 / 20%);
+}
+
+#map-toggle {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: calc(100% + 0.75rem);
+  min-height: 2.75rem;
+  padding: 0.7rem 1rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: #173b57;
+  box-shadow: 0 4px 14px rgb(23 42 58 / 20%);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+#map-toggle:hover:not(:disabled) {
+  background: #245679;
+}
+
+#map-toggle:focus-visible {
+  outline: 3px solid #f4b942;
+  outline-offset: 3px;
+}
+
+#map-toggle:disabled {
+  cursor: wait;
+  opacity: 0.75;
+}
+
+#map-toggle[hidden] {
+  display: none;
+}
+
+.map-error {
+  padding: 2rem;
+  color: #8d2929 !important;
+}
+
+.mock-map {
+  text-align: left !important;
+}
+
+.mock-map__drawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mock-map__river-edge {
+  fill: none;
+  stroke: #f7f8ef;
+  stroke-width: 43;
+}
+
+.mock-map__river {
+  fill: none;
+  stroke: #9bd5de;
+  stroke-width: 30;
+}
+
+.mock-map__streets {
+  fill: none;
+  stroke: #fffefa;
+  stroke-width: 13;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+.mock-map__main-roads {
+  fill: none;
+  stroke: #f3c878;
+  stroke-width: 24;
+  stroke-linecap: round;
+}
+
+.mock-map__parks {
+  fill: #b8d5af;
+  stroke: #a7c89e;
+  stroke-width: 4;
+}
+
+.mock-map__blocks {
+  fill: #d3d4c8;
+  stroke: #c4c6ba;
+  stroke-width: 3;
+}
+
+.mock-map__label {
+  position: absolute;
+  z-index: 1;
+  color: #49606a;
+  font-size: clamp(0.7rem, 1vw, 0.95rem);
+  font-weight: 600;
+  text-shadow: 0 1px 2px #fffefa;
+}
+
+.mock-map__label--city {
+  top: 42%;
+  left: 47%;
+  color: #243f51;
+  font-size: clamp(1.7rem, 4vw, 3.5rem);
+  font-weight: 750;
+}
+
+.mock-map__label--square {
+  top: 58%;
+  left: 37%;
+}
+
+.mock-map__label--station {
+  top: 30%;
+  left: 15%;
+}
+
+.mock-map__label--river {
+  top: 32%;
+  left: 67%;
+  color: #418d9a;
+  font-style: italic;
+}
+
+.mock-map__pin {
+  position: absolute;
+  top: 48%;
+  left: 51%;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: #df5b4b;
+  box-shadow: 0 2px 6px rgb(23 42 58 / 30%);
+  transform: rotate(-45deg);
+}
+
+.mock-map__pin span {
+  position: absolute;
+  inset: 0.25rem;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.mock-map__badge {
+  position: absolute;
+  bottom: 1rem;
+  left: 1rem;
+  z-index: 1;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.4rem;
+  background: rgb(255 254 250 / 90%);
+  color: #405661;
+  font-size: 0.8rem;
+  box-shadow: 0 2px 8px rgb(23 42 58 / 10%);
+}
+
+@media (max-width: 600px) {
+  #map-widget {
+    right: 0.75rem;
+    bottom: 0.75rem;
+    width: calc(100vw - 1.5rem);
+  }
+
+  #map {
+    height: clamp(190px, 28vh, 250px);
+  }
+
+  #map-toggle {
+    right: 0;
+  }
+
+  .mock-map__label--station {
+    left: 8%;
+  }
 }

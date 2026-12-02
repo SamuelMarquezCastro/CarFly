@@ -46,22 +46,17 @@ function loadGoogleMaps(apiKey) {
 }
 
 export async function createGoogleMap(container, apiKey) {
+  container.classList.remove('map-error', 'mock-map')
   container.setAttribute('role', 'region')
   container.setAttribute('aria-label', 'Google Maps-kaart van Mechelen')
   container.textContent = 'Kaart wordt geladen…'
 
-  try {
-    const maps = await loadGoogleMaps(apiKey)
-    container.textContent = ''
-    new maps.Map(container, {
-      center: MECHELEN,
-      zoom: 13,
-      gestureHandling: 'greedy',
-    })
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    console.error('Google Maps kon niet worden weergegeven:', error)
-    container.textContent = `Kaart niet beschikbaar: ${message}`
-    container.setAttribute('role', 'alert')
-  }
+  const maps = await loadGoogleMaps(apiKey)
+  container.textContent = ''
+
+  return new maps.Map(container, {
+    center: MECHELEN,
+    zoom: 13,
+    gestureHandling: 'greedy',
+  })
 }
