@@ -2,6 +2,10 @@ import './style.css'
 
 import { createGoogleMap } from './google-map.js'
 import { createMockMap } from './mock-map.js'
+import { createScene } from './scene/create-scene.js'
+
+const sceneCanvas = document.querySelector('#scene')
+createScene(sceneCanvas)
 
 const mapElement = document.querySelector('#map')
 const mapToggle = document.querySelector('#map-toggle')
