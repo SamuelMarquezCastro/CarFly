@@ -26,19 +26,15 @@ export function createScene(canvas) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.setSize(window.innerWidth, window.innerHeight)
 
-  // Grond groter gemaakt zodat je niet van de rand kan vliegen
+  // Grijze grond als straten; groot genoeg zodat je niet van de rand kan vliegen
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(2000, 2000),
-    new THREE.MeshStandardMaterial({ color: 0x6fa86b }),
+    new THREE.MeshStandardMaterial({ color: 0x8e9399 }),
   )
   ground.rotation.x = -Math.PI / 2
   scene.add(ground)
 
-  const grid = new THREE.GridHelper(2000, 400, 0x4f7d4c, 0x4f7d4c)
-  grid.position.y = 0.01
-  scene.add(grid)
-
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x6fa86b, 1.5))
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8e9399, 1.5))
 
   const sun = new THREE.DirectionalLight(0xffffff, 2)
   sun.position.set(30, 50, 20)

@@ -10,6 +10,9 @@ const METERS_PER_DEGREE_LAT = 110540
 const METERS_PER_DEGREE_LON =
   111320 * Math.cos(ORIGIN.lat * THREE.MathUtils.DEG2RAD)
 
+const ROOF_COLORS = [0xb5523b, 0x9c4a36, 0x6b6e73, 0x8a5a44, 0x5f6368]
+const WALL_COLORS = [0xe8dcc8, 0xd9c7a7, 0xc9b79c, 0xf0e6d6, 0xbfae95]
+
 function toLocal([lon, lat]) {
   // x = meter naar het oosten, y = meter naar het noorden
   return new THREE.Vector2(
@@ -39,13 +42,36 @@ function getHeight(tags) {
   const levels = parseFloat(tags['building:levels'])
   if (!Number.isNaN(levels)) return levels * 3.2
 
-  // Geen info in OpenStreetMap? Dan een gewoon huis van ongeveer 3 verdiepingen
-  return 9
+  // Geen info in OpenStreetMap? Dan een willekeurige hoogte tussen 7 en 13 m
+  return 7 + Math.random() * 6
+}
+
+function pick(list) {
+  return list[Math.floor(Math.random() * list.length)]
+}
+
+// Elk gebouw krijgt een eigen dakkleur en muurkleur.
+// Een vlak dat naar boven wijst (normal.y > 0.5) is een dak, de rest is muur.
+function paintBuilding(geometry) {
+  const roof = new THREE.Color(pick(ROOF_COLORS))
+  const wall = new THREE.Color(pick(WALL_COLORS))
+  const normals = geometry.attributes.normal
+  const colors = new Float32Array(normals.count * 3)
+
+  for (let i = 0; i < normals.count; i++) {
+    const color = normals.getY(i) > 0.5 ? roof : wall
+    color.toArray(colors, i * 3)
+  }
+
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
 }
 
 export function createOsmBuildings(url, container) {
   const group = new THREE.Group()
-  const material = new THREE.MeshStandardMaterial({ color: 0xe8dcc8 })
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.9,
+  })
 
   // De licentie van OpenStreetMap vraagt een bronvermelding in beeld
   const attribution = document.createElement('div')
@@ -82,6 +108,7 @@ export function createOsmBuildings(url, container) {
           // De vorm ligt plat op x/y en wordt in de z-richting omhoog getrokken.
           // Deze draaiing zet hem rechtop: omhoog wordt y, noorden wordt -z.
           building.rotateX(-Math.PI / 2)
+          paintBuilding(building)
           geometries.push(building)
         }
       }
