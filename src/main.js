@@ -2,6 +2,7 @@ import 'leaflet/dist/leaflet.css'
 import './style.css'
 
 import { createLeafletMap } from './leaflet-map.js'
+import { worldToLatLng } from './geo.js'
 import { createScene } from './scene/create-scene.js'
 import {
   clearDestination,
@@ -10,9 +11,10 @@ import {
 } from './destination-state.js'
 
 const sceneCanvas = document.querySelector('#scene')
-createScene(sceneCanvas)
+const { car } = createScene(sceneCanvas)
 
 const mapElement = document.querySelector('#map')
+const followCarButton = document.querySelector('#follow-car')
 const destinationPanel = document.querySelector('#destination-panel')
 const destinationCoordinates = document.querySelector('#destination-coordinates')
 const destinationClear = document.querySelector('#destination-clear')
@@ -20,6 +22,7 @@ const destinationError = document.querySelector('#destination-error')
 
 if (
   !(mapElement instanceof HTMLElement) ||
+  !(followCarButton instanceof HTMLButtonElement) ||
   !(destinationPanel instanceof HTMLElement) ||
   !(destinationCoordinates instanceof HTMLOutputElement) ||
   !(destinationClear instanceof HTMLButtonElement) ||
@@ -28,7 +31,16 @@ if (
   throw new Error('Minimap of bestemmingsbediening niet gevonden.')
 }
 
-const mapController = createLeafletMap(mapElement, handleDestinationSelect)
+const mapController = createLeafletMap(mapElement, {
+  onDestinationSelect: handleDestinationSelect,
+  onFollowChange: (following) => {
+    followCarButton.hidden = following
+  },
+})
+
+followCarButton.addEventListener('click', () => {
+  mapController.setFollowingCar(true)
+})
 
 function showDestinationError(error) {
   const message = error instanceof Error ? error.message : String(error)
@@ -64,3 +76,27 @@ subscribeToDestination((destination) => {
     : ''
   mapController.setDestination(destination)
 })
+
+function headingFromMovement(deltaX, deltaZ) {
+  return (Math.atan2(deltaX, -deltaZ) * 180) / Math.PI
+}
+
+let lastCarPosition = { x: car.position.x, z: car.position.z }
+let carHeading = ((-car.rotation.y * 180) / Math.PI) % 360
+
+function updateCarOnMap() {
+  const { x, z } = car.position
+  const deltaX = x - lastCarPosition.x
+  const deltaZ = z - lastCarPosition.z
+
+  if (deltaX !== 0 || deltaZ !== 0) {
+    carHeading = headingFromMovement(deltaX, deltaZ)
+  }
+
+  lastCarPosition = { x, z }
+  const position = worldToLatLng(x, z)
+  mapController.setCarState(position, carHeading)
+  window.requestAnimationFrame(updateCarOnMap)
+}
+
+window.requestAnimationFrame(updateCarOnMap)

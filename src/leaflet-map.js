@@ -8,8 +8,17 @@ const DESTINATION_ICON = L.divIcon({
   iconSize: [24, 32],
   iconAnchor: [12, 30],
 })
+const CAR_ICON = L.divIcon({
+  className: 'car-direction-icon',
+  html: '<span class="car-direction-arrow"></span>',
+  iconSize: [24, 32],
+  iconAnchor: [12, 16],
+})
 
-export function createLeafletMap(container, onDestinationSelect) {
+export function createLeafletMap(
+  container,
+  { onDestinationSelect, onFollowChange },
+) {
   const map = L.map(container, { attributionControl: false }).setView(MECHELEN, 13)
 
   L.control.attribution({ position: 'topright' }).addTo(map)
@@ -20,8 +29,19 @@ export function createLeafletMap(container, onDestinationSelect) {
   }).addTo(map)
 
   let marker = null
+  let carMarker = null
+  let carPosition = null
+  let followingCar = true
+
   map.on('click', ({ latlng }) => {
     onDestinationSelect({ lat: latlng.lat, lng: latlng.lng })
+  })
+
+  map.on('dragstart', () => {
+    if (followingCar) {
+      followingCar = false
+      onFollowChange(false)
+    }
   })
 
   return {
@@ -43,6 +63,35 @@ export function createLeafletMap(container, onDestinationSelect) {
           keyboard: false,
         }).addTo(map)
       }
+    },
+    setCarState(position, heading) {
+      carPosition = [position.lat, position.lng]
+      if (!carMarker) {
+        carMarker = L.marker(carPosition, {
+          alt: '3D-auto',
+          icon: CAR_ICON,
+          interactive: false,
+          keyboard: false,
+          zIndexOffset: 1000,
+        }).addTo(map)
+      } else {
+        carMarker.setLatLng(carPosition)
+      }
+
+      carMarker
+        .getElement()
+        ?.style.setProperty('--car-heading', `${heading}deg`)
+
+      if (followingCar) {
+        map.panTo(carPosition, { animate: false })
+      }
+    },
+    setFollowingCar(following) {
+      followingCar = following
+      if (followingCar && carPosition) {
+        map.setView(carPosition, map.getZoom(), { animate: false })
+      }
+      onFollowChange(followingCar)
     },
   }
 }
