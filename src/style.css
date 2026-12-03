@@ -46,6 +46,83 @@ body {
   box-shadow: 0 10px 32px rgb(23 42 58 / 20%);
 }
 
+#destination-panel {
+  position: absolute;
+  z-index: 3;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  left: 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgb(23 42 58 / 10%);
+  border-radius: 0.65rem;
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 3px 12px rgb(23 42 58 / 16%);
+  pointer-events: none;
+}
+
+#destination-panel[hidden],
+#destination-error[hidden] {
+  display: none;
+}
+
+.destination-panel__details {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  text-align: left;
+}
+
+.destination-panel__title {
+  color: #536873;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+#destination-coordinates {
+  color: #172a3a;
+  font-size: clamp(0.65rem, 0.8vw, 0.78rem);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#destination-clear {
+  flex: 0 0 auto;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: #f3e5e2;
+  color: #8d2929;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#destination-clear:hover {
+  background: #ead0cb;
+}
+
+.destination-error {
+  position: absolute;
+  z-index: 4;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  left: 0.6rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.65rem;
+  background: #fff0ef;
+  color: #8d2929;
+  font-size: 0.8rem;
+  text-align: left;
+}
+
 #map-toggle {
   position: absolute;
   z-index: 2;
@@ -172,15 +249,18 @@ body {
 
 .mock-map__pin {
   position: absolute;
-  top: 48%;
-  left: 51%;
+  z-index: 2;
   width: 1.25rem;
   height: 1.25rem;
   border: 3px solid #fff;
   border-radius: 50% 50% 50% 0;
   background: #df5b4b;
   box-shadow: 0 2px 6px rgb(23 42 58 / 30%);
-  transform: rotate(-45deg);
+  transform: translate(-50%, -100%) rotate(-45deg);
+}
+
+.mock-map__pin[hidden] {
+  display: none;
 }
 
 .mock-map__pin span {
@@ -192,8 +272,8 @@ body {
 
 .mock-map__badge {
   position: absolute;
-  bottom: 1rem;
-  left: 1rem;
+  top: 0.65rem;
+  left: 0.65rem;
   z-index: 1;
   padding: 0.45rem 0.7rem;
   border-radius: 0.4rem;

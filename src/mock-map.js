@@ -1,4 +1,15 @@
-export function createMockMap(container) {
+const BOUNDS = {
+  north: 51.055,
+  south: 50.995,
+  east: 4.525,
+  west: 4.43,
+}
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max)
+}
+
+export function createMockMap(container, onDestinationSelect) {
   container.classList.add('mock-map')
   container.setAttribute('role', 'img')
   container.setAttribute(
@@ -29,7 +40,38 @@ export function createMockMap(container) {
     <div class="mock-map__label mock-map__label--square">Grote Markt</div>
     <div class="mock-map__label mock-map__label--station">Station Mechelen</div>
     <div class="mock-map__label mock-map__label--river">Dijle</div>
-    <div class="mock-map__pin" aria-hidden="true"><span></span></div>
+    <div class="mock-map__pin" aria-hidden="true" hidden><span></span></div>
     <div class="mock-map__badge">Mockkaart · geen Google Maps-requests</div>
   `
+
+  const marker = container.querySelector('.mock-map__pin')
+
+  container.addEventListener('click', (event) => {
+    const bounds = container.getBoundingClientRect()
+    if (!bounds.width || !bounds.height) {
+      return
+    }
+
+    const x = clamp((event.clientX - bounds.left) / bounds.width, 0, 1)
+    const y = clamp((event.clientY - bounds.top) / bounds.height, 0, 1)
+    onDestinationSelect({
+      lat: BOUNDS.north - y * (BOUNDS.north - BOUNDS.south),
+      lng: BOUNDS.west + x * (BOUNDS.east - BOUNDS.west),
+    })
+  })
+
+  return {
+    setDestination(destination) {
+      if (!destination) {
+        marker.hidden = true
+        return
+      }
+
+      const x = (destination.lng - BOUNDS.west) / (BOUNDS.east - BOUNDS.west)
+      const y = (BOUNDS.north - destination.lat) / (BOUNDS.north - BOUNDS.south)
+      marker.style.left = `${clamp(x, 0, 1) * 100}%`
+      marker.style.top = `${clamp(y, 0, 1) * 100}%`
+      marker.hidden = false
+    },
+  }
 }

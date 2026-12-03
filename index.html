@@ -10,6 +10,14 @@
       <canvas id="scene" aria-hidden="true"></canvas>
       <section id="map-widget" aria-label="Minimap">
         <div id="map"></div>
+        <div id="destination-error" class="destination-error" role="alert" hidden></div>
+        <div id="destination-panel" class="destination-panel" hidden>
+          <div class="destination-panel__details">
+            <span class="destination-panel__title">Bestemming</span>
+            <output id="destination-coordinates"></output>
+          </div>
+          <button id="destination-clear" type="button">Verwijderen</button>
+        </div>
         <button id="map-toggle" type="button" aria-controls="map" hidden>
           Google Maps inschakelen
         </button>
