@@ -12,6 +12,8 @@ De minimap gebruikt Leaflet om OpenStreetMap-kaarttegels te tonen. Hiervoor is g
 
 De kaart toont de verplichte aanklikbare bronvermelding **© OpenStreetMap contributors**. Klik op de minimap om één bestemming te plaatsen. De coördinaten verschijnen in de kaart-overlay en worden in `localStorage` bewaard, zodat ze na een refresh terugkomen. Klik op **Verwijderen** om de bestemming en de opslag te wissen.
 
+De minimap toont ook de positie en horizontale bewegingsrichting van de 3D-auto, bijgewerkt per animatieframe voor vloeiende beweging. De pijl volgt de afgelegde richting en blijft staan als de auto stopt. Sleep de kaart om automatisch volgen te pauzeren; klik op **Volg auto** om weer te centreren zonder het zoomniveau te wijzigen.
+
 Start vervolgens de ontwikkelserver:
 
 ```bash

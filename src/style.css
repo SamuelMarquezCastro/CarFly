@@ -109,6 +109,36 @@ body {
   background: #ead0cb;
 }
 
+#follow-car {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  bottom: calc(100% + 0.65rem);
+  min-height: 2.5rem;
+  padding: 0.6rem 0.85rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #173b57;
+  box-shadow: 0 4px 14px rgb(23 42 58 / 20%);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+#follow-car:hover {
+  background: #245679;
+}
+
+#follow-car:focus-visible {
+  outline: 3px solid #f4b942;
+  outline-offset: 3px;
+}
+
+#follow-car[hidden] {
+  display: none;
+}
+
 .destination-error {
   position: absolute;
   z-index: 4;
@@ -137,6 +167,22 @@ body {
   background: #df5b4b;
   box-shadow: 0 2px 6px rgb(23 42 58 / 30%);
   transform: rotate(-45deg);
+}
+
+.car-direction-icon {
+  border: 0;
+  background: transparent;
+}
+
+.car-direction-arrow {
+  display: block;
+  width: 1.4rem;
+  height: 1.8rem;
+  border: 2px solid #ffffff;
+  background: #d84f3f;
+  clip-path: polygon(50% 0, 96% 100%, 50% 78%, 4% 100%);
+  filter: drop-shadow(0 2px 3px rgb(23 42 58 / 45%));
+  transform: rotate(var(--car-heading, 0deg));
 }
 
 @media (max-width: 600px) {
