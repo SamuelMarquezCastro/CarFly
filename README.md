@@ -20,6 +20,8 @@ Vite geeft variabelen met het voorvoegsel `VITE_` door aan de browser. De key is
 
 Tijdens development zie je standaard een lokale mockkaart. Klik op **Google Maps inschakelen** om de echte kaart pas te laden wanneer je die nodig hebt. Met **Mockkaart tonen** herstart de pagina in mockmodus. De productiebuild laadt standaard de echte Google-kaart.
 
+Klik op de minimap om één bestemming te plaatsen. De coördinaten verschijnen in de kaart-overlay en worden in `localStorage` bewaard, zodat ze na een refresh of wissel van kaartmodus terugkomen. Klik op **Verwijderen** om de bestemming te wissen. Klikken op de mockkaart levert gesimuleerde coördinaten op basis van de positie binnen de Mechelen-illustratie; die komen niet van echte straten of Google Maps.
+
 Start vervolgens de ontwikkelserver:
 
 ```bash

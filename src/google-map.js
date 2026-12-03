@@ -45,7 +45,7 @@ function loadGoogleMaps(apiKey) {
   return googleMapsPromise
 }
 
-export async function createGoogleMap(container, apiKey) {
+export async function createGoogleMap(container, apiKey, onDestinationSelect) {
   container.classList.remove('map-error', 'mock-map')
   container.setAttribute('role', 'region')
   container.setAttribute('aria-label', 'Google Maps-kaart van Mechelen')
@@ -54,9 +54,37 @@ export async function createGoogleMap(container, apiKey) {
   const maps = await loadGoogleMaps(apiKey)
   container.textContent = ''
 
-  return new maps.Map(container, {
+  const map = new maps.Map(container, {
     center: MECHELEN,
     zoom: 13,
     gestureHandling: 'greedy',
   })
+  let marker = null
+
+  map.addListener('click', ({ latLng }) => {
+    if (latLng) {
+      onDestinationSelect({ lat: latLng.lat(), lng: latLng.lng() })
+    }
+  })
+
+  return {
+    setDestination(destination) {
+      if (!destination) {
+        marker?.setMap(null)
+        marker = null
+        return
+      }
+
+      if (marker) {
+        marker.setPosition(destination)
+      } else {
+        marker = new maps.Marker({
+          map,
+          position: destination,
+          title: 'Gekozen bestemming',
+          clickable: false,
+        })
+      }
+    },
+  }
 }
