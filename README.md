@@ -1,6 +1,6 @@
 # CarFly
 
-Een browserproject met een interactieve Google Maps-kaart, gebouwd met [Vite](https://vite.dev/).
+Een browserproject met een interactieve minimap van Mechelen, gebouwd met [Vite](https://vite.dev/), [Leaflet](https://leafletjs.com/) en [OpenStreetMap](https://www.openstreetmap.org/).
 
 ## Starten
 
@@ -8,19 +8,9 @@ Een browserproject met een interactieve Google Maps-kaart, gebouwd met [Vite](ht
 npm install
 ```
 
-Voor gratis testen kun je een [Google Maps Demo Key](https://developers.google.com/maps/demo-key) aanvragen. Die ondersteunt kaartweergave via de Maps JavaScript API, maar heeft gebruikslimieten en is alleen bedoeld voor prototypes. Een gewone Google Maps API-key vereist een gekoppeld factureringsaccount. Beperk gewone keys in Google Cloud tot de toegestane HTTP-referrers en de Maps JavaScript API.
+De minimap gebruikt Leaflet om OpenStreetMap-kaarttegels te tonen. Hiervoor is geen Google Maps API-key of betaalaccount nodig. De publieke OSM-tegelserver heeft wel gebruiksregels en geen onbeperkte capaciteit of SLA; laad tegels alleen tijdens normaal kaartgebruik en sla ze niet vooraf massaal op. Zie het [OSM Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/).
 
-Kopieer `.env.example` naar `.env.local` (Vite leest `.env.example` zelf niet) en vul je key in:
-
-```env
-VITE_GOOGLE_MAPS_API_KEY=your-google-maps-api-key
-```
-
-Vite geeft variabelen met het voorvoegsel `VITE_` door aan de browser. De key is daarom zichtbaar voor bezoekers. `.env.local` wordt niet naar Git gecommit.
-
-Tijdens development zie je standaard een lokale mockkaart. Klik op **Google Maps inschakelen** om de echte kaart pas te laden wanneer je die nodig hebt. Met **Mockkaart tonen** herstart de pagina in mockmodus. De productiebuild laadt standaard de echte Google-kaart.
-
-Klik op de minimap om één bestemming te plaatsen. De coördinaten verschijnen in de kaart-overlay en worden in `localStorage` bewaard, zodat ze na een refresh of wissel van kaartmodus terugkomen. Klik op **Verwijderen** om de bestemming te wissen. Klikken op de mockkaart levert gesimuleerde coördinaten op basis van de positie binnen de Mechelen-illustratie; die komen niet van echte straten of Google Maps.
+De kaart toont de verplichte aanklikbare bronvermelding **© OpenStreetMap contributors**. Klik op de minimap om één bestemming te plaatsen. De coördinaten verschijnen in de kaart-overlay en worden in `localStorage` bewaard, zodat ze na een refresh terugkomen. Klik op **Verwijderen** om de bestemming en de opslag te wissen.
 
 Start vervolgens de ontwikkelserver:
 
