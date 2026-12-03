@@ -2,7 +2,7 @@ import 'leaflet/dist/leaflet.css'
 import './style.css'
 
 import { createLeafletMap } from './leaflet-map.js'
-import { worldToLatLng } from './geo.js'
+import { latLngToWorld, worldToLatLng } from './geo.js'
 import { createScene } from './scene/create-scene.js'
 import {
   clearDestination,
@@ -14,6 +14,7 @@ const sceneCanvas = document.querySelector('#scene')
 const { car } = createScene(sceneCanvas)
 
 const mapElement = document.querySelector('#map')
+const flightDistance = document.querySelector('#flight-distance')
 const followCarButton = document.querySelector('#follow-car')
 const destinationPanel = document.querySelector('#destination-panel')
 const destinationCoordinates = document.querySelector('#destination-coordinates')
@@ -22,6 +23,7 @@ const destinationError = document.querySelector('#destination-error')
 
 if (
   !(mapElement instanceof HTMLElement) ||
+  !(flightDistance instanceof HTMLOutputElement) ||
   !(followCarButton instanceof HTMLButtonElement) ||
   !(destinationPanel instanceof HTMLElement) ||
   !(destinationCoordinates instanceof HTMLOutputElement) ||
@@ -59,6 +61,33 @@ function handleDestinationSelect(destination) {
   }
 }
 
+function formatDistance(distance) {
+  if (distance < 1000) {
+    return `${Math.round(distance)} m`
+  }
+
+  return `${(distance / 1000).toFixed(1).replace('.', ',')} km`
+}
+
+let destinationWorld = null
+
+function updateDestinationDistance() {
+  if (!destinationWorld) {
+    flightDistance.textContent = 'Kies een bestemming'
+    return
+  }
+
+  const distance = Math.hypot(
+    car.position.x - destinationWorld.x,
+    car.position.z - destinationWorld.z,
+  )
+  const formattedDistance = formatDistance(distance)
+
+  if (flightDistance.textContent !== formattedDistance) {
+    flightDistance.textContent = formattedDistance
+  }
+}
+
 destinationClear.addEventListener('click', () => {
   destinationError.hidden = true
 
@@ -74,7 +103,11 @@ subscribeToDestination((destination) => {
   destinationCoordinates.textContent = destination
     ? `Lat ${destination.lat.toFixed(6)} · Lng ${destination.lng.toFixed(6)}`
     : ''
+  destinationWorld = destination
+    ? latLngToWorld(destination.lat, destination.lng)
+    : null
   mapController.setDestination(destination)
+  updateDestinationDistance()
 })
 
 function headingFromMovement(deltaX, deltaZ) {
@@ -83,8 +116,9 @@ function headingFromMovement(deltaX, deltaZ) {
 
 let lastCarPosition = { x: car.position.x, z: car.position.z }
 let carHeading = ((-car.rotation.y * 180) / Math.PI) % 360
+let lastDistanceUpdate = 0
 
-function updateCarOnMap() {
+function updateCarOnMap(timestamp) {
   const { x, z } = car.position
   const deltaX = x - lastCarPosition.x
   const deltaZ = z - lastCarPosition.z
@@ -96,6 +130,12 @@ function updateCarOnMap() {
   lastCarPosition = { x, z }
   const position = worldToLatLng(x, z)
   mapController.setCarState(position, carHeading)
+
+  if (timestamp - lastDistanceUpdate >= 200) {
+    updateDestinationDistance()
+    lastDistanceUpdate = timestamp
+  }
+
   window.requestAnimationFrame(updateCarOnMap)
 }
 

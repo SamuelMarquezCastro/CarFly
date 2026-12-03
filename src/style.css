@@ -31,6 +31,32 @@ body {
   width: clamp(280px, 28vw, 380px);
 }
 
+#flight-hud {
+  display: grid;
+  gap: 0.2rem;
+  margin-bottom: 0.55rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgb(23 42 58 / 10%);
+  border-radius: 0.65rem;
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 3px 12px rgb(23 42 58 / 16%);
+}
+
+.flight-hud__label {
+  color: #536873;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+#flight-distance {
+  color: #172a3a;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
 #map {
   position: relative;
   width: 100%;
