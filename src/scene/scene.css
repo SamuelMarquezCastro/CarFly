@@ -17,3 +17,76 @@
   color: #ffffff;
   font-size: 0.75rem;
 }
+
+.flight-result {
+  position: absolute;
+  top: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(26rem, calc(100% - 2rem));
+  padding: 1.2rem 1.4rem;
+  border-radius: 0.8rem;
+  background: rgb(17 19 21 / 92%);
+  color: #ffffff;
+  font-family: system-ui, sans-serif;
+  box-shadow: 0 0.8rem 2rem rgb(0 0 0 / 35%);
+}
+
+.flight-result[hidden] {
+  display: none;
+}
+
+.flight-result__label {
+  color: #ffc800;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.flight-result__score {
+  display: block;
+  margin: 0.3rem 0 0.9rem;
+  font-size: 1.8rem;
+  font-weight: 800;
+}
+
+.flight-result__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.6rem 1rem;
+  margin: 0 0 0.9rem;
+}
+
+.flight-result__stats dt {
+  color: #9aa3ad;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.flight-result__stats dd {
+  margin: 0.1rem 0 0;
+  font-weight: 700;
+}
+
+.flight-result__hint {
+  margin: 0 0 0.9rem;
+  color: #cfd4da;
+  font-size: 0.85rem;
+}
+
+.flight-result__close {
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: #ffc800;
+  color: #111315;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.flight-result__close:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
