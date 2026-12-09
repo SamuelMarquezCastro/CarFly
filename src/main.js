@@ -2,7 +2,6 @@ import 'leaflet/dist/leaflet.css'
 import './style.css'
 
 import { createLeafletMap } from './leaflet-map.js'
-import { latLngToWorld, worldToLatLng } from './geo.js'
 import { createScene } from './scene/create-scene.js'
 import {
   clearDestination,
@@ -11,7 +10,8 @@ import {
 } from './destination-state.js'
 
 const sceneCanvas = document.querySelector('#scene')
-const { car } = createScene(sceneCanvas)
+// geo rekent 3D <-> kaart om; met 3D-tiles gebruikt die de exacte aardbol
+const { car, geo } = createScene(sceneCanvas)
 
 const mapElement = document.querySelector('#map')
 const flightDistance = document.querySelector('#flight-distance')
@@ -69,14 +69,19 @@ function formatDistance(distance) {
   return `${(distance / 1000).toFixed(1).replace('.', ',')} km`
 }
 
-let destinationWorld = null
+let currentDestination = null
 
 function updateDestinationDistance() {
-  if (!destinationWorld) {
+  if (!currentDestination) {
     flightDistance.textContent = 'Kies een bestemming'
     return
   }
 
+  // Elke keer opnieuw omrekenen: zo wordt het exact zodra de 3D-tiles geplaatst zijn
+  const destinationWorld = geo.latLngToWorld(
+    currentDestination.lat,
+    currentDestination.lng,
+  )
   const distance = Math.hypot(
     car.position.x - destinationWorld.x,
     car.position.z - destinationWorld.z,
@@ -103,32 +108,32 @@ subscribeToDestination((destination) => {
   destinationCoordinates.textContent = destination
     ? `Lat ${destination.lat.toFixed(6)} · Lng ${destination.lng.toFixed(6)}`
     : ''
-  destinationWorld = destination
-    ? latLngToWorld(destination.lat, destination.lng)
-    : null
+  currentDestination = destination
   mapController.setDestination(destination)
   updateDestinationDistance()
 })
 
-function headingFromMovement(deltaX, deltaZ) {
-  return (Math.atan2(deltaX, -deltaZ) * 180) / Math.PI
+// Richting op de kaart in graden (0 = noorden, met de klok mee).
+function headingFromLatLng(from, to) {
+  const deltaNorth = to.lat - from.lat
+  const deltaEast = (to.lng - from.lng) * Math.cos((to.lat * Math.PI) / 180)
+  return (Math.atan2(deltaEast, deltaNorth) * 180) / Math.PI
 }
 
-let lastCarPosition = { x: car.position.x, z: car.position.z }
-let carHeading = ((-car.rotation.y * 180) / Math.PI) % 360
 let lastDistanceUpdate = 0
 
 function updateCarOnMap(timestamp) {
   const { x, z } = car.position
-  const deltaX = x - lastCarPosition.x
-  const deltaZ = z - lastCarPosition.z
+  const position = geo.worldToLatLng(x, z)
 
-  if (deltaX !== 0 || deltaZ !== 0) {
-    carHeading = headingFromMovement(deltaX, deltaZ)
-  }
+  // Een punt 10 m voor de neus van de auto (vooruit is -z in de auto).
+  // De pijl wijst naar dat punt, dus altijd in de kijkrichting van de auto,
+  // ook als je achteruit rijdt of stilstaat en ronddraait.
+  const noseX = x - Math.sin(car.rotation.y) * 10
+  const noseZ = z - Math.cos(car.rotation.y) * 10
+  const nose = geo.worldToLatLng(noseX, noseZ)
+  const carHeading = headingFromLatLng(position, nose)
 
-  lastCarPosition = { x, z }
-  const position = worldToLatLng(x, z)
   mapController.setCarState(position, carHeading)
 
   if (timestamp - lastDistanceUpdate >= 200) {

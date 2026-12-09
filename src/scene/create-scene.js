@@ -3,9 +3,13 @@ import './scene.css'
 import { createCar } from './car.js'
 import { createFlightControls } from './flight-controls.js'
 import { createCarShadow } from './car-shadow.js'
-import { createClouds } from './clouds.js'
 import { createOsmBuildings } from './osm-buildings.js'
 import { createPhotoTiles } from './photo-tiles.js'
+import { createSky } from './sky.js'
+import { worldToLatLng, latLngToWorld } from '../geo.js'
+
+// Kleur van de horizon in de HDRI; de mist in de verte krijgt dezelfde kleur
+const HAZE_COLOR = 0xd3e0ea
 
 export function createScene(canvas) {
   // Met een Cesium ion-token: fotorealistisch. Zonder: OpenStreetMap-blokken.
@@ -13,10 +17,11 @@ export function createScene(canvas) {
   const usePhotoTiles = Boolean(tilesToken)
 
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0x9fd3f5)
+  // Effen kleur tot de HDRI geladen is
+  scene.background = new THREE.Color(HAZE_COLOR)
   scene.fog = usePhotoTiles
-    ? new THREE.Fog(0x9fd3f5, 400, 3000)
-    : new THREE.Fog(0x9fd3f5, 150, 1200)
+    ? new THREE.Fog(HAZE_COLOR, 600, 3500)
+    : new THREE.Fog(HAZE_COLOR, 150, 1200)
 
   const camera = new THREE.PerspectiveCamera(
     60,
@@ -31,6 +36,11 @@ export function createScene(canvas) {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.setSize(window.innerWidth, window.innerHeight)
+  // Tone mapping zet het heldere HDR-licht om naar kleuren die een scherm kan tonen
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1
+
+  createSky(scene)
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8e9399, 1.5))
 
@@ -44,9 +54,6 @@ export function createScene(canvas) {
 
   const carShadow = createCarShadow()
   scene.add(carShadow.shadow)
-
-  const clouds = createClouds()
-  scene.add(clouds.clouds)
 
   let photoTiles = null
 
@@ -82,6 +89,17 @@ export function createScene(canvas) {
     car.position.y = 40
   }
 
+  // Omrekening 3D <-> kaart voor de minimap.
+  // Met 3D-tiles: de exacte aardbol van de tiles. Zonder: de benadering uit geo.js.
+  const geo = {
+    worldToLatLng(x, z) {
+      return photoTiles?.worldToLatLng(x, z) ?? worldToLatLng(x, z)
+    },
+    latLngToWorld(lat, lng) {
+      return photoTiles?.latLngToWorld(lat, lng) ?? latLngToWorld(lat, lng)
+    },
+  }
+
   const cameraGoal = new THREE.Vector3()
   const lookTarget = new THREE.Vector3()
   let lastTime = 0
@@ -92,9 +110,8 @@ export function createScene(canvas) {
     lastTime = time
 
     updateFlight(delta)
-        car.userData.animate(delta)
+    car.userData.animate(delta)
     carShadow.update(car)
-    clouds.update(delta, car.position)
 
     // Camera: 12 achter en 5 boven de auto, en vloeiend daarheen schuiven
     cameraGoal.set(
@@ -120,5 +137,5 @@ export function createScene(canvas) {
     renderer.setSize(window.innerWidth, window.innerHeight)
   })
 
-  return { scene, camera, renderer, car }
+  return { scene, camera, renderer, car, geo }
 }
