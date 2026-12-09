@@ -11,7 +11,9 @@ import {
 
 const sceneCanvas = document.querySelector('#scene')
 // geo rekent 3D <-> kaart om; met 3D-tiles gebruikt die de exacte aardbol
-const { car, geo } = createScene(sceneCanvas)
+// setDestination uit de scène toont de bestemming als lichtzuil in 3D
+const { car, geo, setDestination: showDestinationIn3D } =
+  createScene(sceneCanvas)
 
 const mapElement = document.querySelector('#map')
 const flightDistance = document.querySelector('#flight-distance')
@@ -109,6 +111,7 @@ subscribeToDestination((destination) => {
     ? `Lat ${destination.lat.toFixed(6)} · Lng ${destination.lng.toFixed(6)}`
     : ''
   currentDestination = destination
+  showDestinationIn3D(destination)
   mapController.setDestination(destination)
   updateDestinationDistance()
 })
