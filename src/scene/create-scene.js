@@ -3,7 +3,6 @@ import './scene.css'
 import { createCar } from './car.js'
 import { createFlightControls } from './flight-controls.js'
 import { createCarShadow } from './car-shadow.js'
-import { createClouds } from './clouds.js'
 import { createOsmBuildings } from './osm-buildings.js'
 import { createPhotoTiles } from './photo-tiles.js'
 
@@ -44,9 +43,6 @@ export function createScene(canvas) {
 
   const carShadow = createCarShadow()
   scene.add(carShadow.shadow)
-
-  const clouds = createClouds()
-  scene.add(clouds.clouds)
 
   let photoTiles = null
 
@@ -94,7 +90,6 @@ export function createScene(canvas) {
     updateFlight(delta)
         car.userData.animate(delta)
     carShadow.update(car)
-    clouds.update(delta, car.position)
 
     // Camera: 12 achter en 5 boven de auto, en vloeiend daarheen schuiven
     cameraGoal.set(
