@@ -62,8 +62,46 @@ export function createPhotoTiles({ token, camera, renderer, container }) {
   container.append(attribution)
   let attributionTimer = 0
 
+  // Hulpobjecten voor de omrekening (hergebruikt, zodat we niet elk frame nieuwe maken)
+  const point = new THREE.Vector3()
+  const inverse = new THREE.Matrix4()
+  const cartographic = {}
+
+  // De ReorientationPlugin verplaatst de tiles pas als de eerste tiles geladen zijn.
+  // Tot dan staat de groep nog op het nulpunt en is de omrekening nog niet juist.
+  function isPlaced() {
+    tiles.group.updateMatrixWorld()
+    return !tiles.group.matrixWorld.equals(new THREE.Matrix4())
+  }
+
   return {
     group: tiles.group,
+
+    // 3D-positie -> lat/lng op de echte aardbol (WGS84) van de tiles
+    worldToLatLng(x, z) {
+      if (!isPlaced()) return null
+      inverse.copy(tiles.group.matrixWorld).invert()
+      point.set(x, 0, z).applyMatrix4(inverse)
+      tiles.ellipsoid.getPositionToCartographic(point, cartographic)
+      return {
+        lat: cartographic.lat * THREE.MathUtils.RAD2DEG,
+        lng: cartographic.lon * THREE.MathUtils.RAD2DEG,
+      }
+    },
+
+    // lat/lng -> 3D-positie, op grondhoogte
+    latLngToWorld(lat, lng) {
+      if (!isPlaced()) return null
+      tiles.ellipsoid.getCartographicToPosition(
+        lat * THREE.MathUtils.DEG2RAD,
+        lng * THREE.MathUtils.DEG2RAD,
+        GROUND_HEIGHT,
+        point,
+      )
+      point.applyMatrix4(tiles.group.matrixWorld)
+      return { x: point.x, z: point.z }
+    },
+
     update(delta) {
       camera.updateMatrixWorld()
       tiles.update()
