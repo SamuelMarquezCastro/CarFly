@@ -6,6 +6,9 @@ import { createCarShadow } from './car-shadow.js'
 import { createOsmBuildings } from './osm-buildings.js'
 import { createPhotoTiles } from './photo-tiles.js'
 import { createSky } from './sky.js'
+import { createBeacon } from './beacon.js'
+import { createFlightTracker } from './flight-tracker.js'
+import { createFlightResult } from './flight-result.js'
 import { worldToLatLng, latLngToWorld } from '../geo.js'
 
 // Kleur van de horizon in de HDRI; de mist in de verte krijgt dezelfde kleur
@@ -100,6 +103,27 @@ export function createScene(canvas) {
     },
   }
 
+  // Waypoint in 3D, vluchtgegevens en scorescherm
+  const beacon = createBeacon()
+  scene.add(beacon.group)
+  const flightTracker = createFlightTracker()
+  const flightResult = createFlightResult(canvas.parentElement)
+  let destinationLatLng = null
+
+  // Wordt opgeroepen vanuit main.js als je op de minimap een bestemming kiest
+  function setDestination(latLng) {
+    destinationLatLng = latLng
+    beacon.group.visible = Boolean(latLng)
+    beacon.setReached(false)
+    flightResult.hide()
+
+    if (latLng) {
+      flightTracker.start(car)
+    } else {
+      flightTracker.stop()
+    }
+  }
+
   const cameraGoal = new THREE.Vector3()
   const lookTarget = new THREE.Vector3()
   let lastTime = 0
@@ -126,6 +150,25 @@ export function createScene(canvas) {
     lookTarget.y += 1
     camera.lookAt(lookTarget)
 
+    if (destinationLatLng) {
+      // Elke keer omrekenen: zo staat de zuil exact goed zodra de 3D-tiles geplaatst zijn
+      const target = geo.latLngToWorld(destinationLatLng.lat, destinationLatLng.lng)
+      beacon.group.position.set(target.x, 0, target.z)
+      beacon.update(delta)
+
+      const result = flightTracker.update(delta, car, target)
+      if (result) {
+        beacon.setReached(true)
+        flightResult.show(result)
+        // Andere delen van de app (straks de API) kunnen hierop reageren
+        window.dispatchEvent(
+          new CustomEvent('carfly:flight-finished', {
+            detail: { ...result, destination: destinationLatLng },
+          }),
+        )
+      }
+    }
+
     photoTiles?.update(delta)
 
     renderer.render(scene, camera)
@@ -137,5 +180,5 @@ export function createScene(canvas) {
     renderer.setSize(window.innerWidth, window.innerHeight)
   })
 
-  return { scene, camera, renderer, car, geo }
+  return { scene, camera, renderer, car, geo, setDestination }
 }
