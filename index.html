@@ -6,27 +6,7 @@
     <title>CarFly - Kaart van Mechelen</title>
   </head>
   <body>
-    <main id="app">
-      <canvas id="scene" aria-hidden="true"></canvas>
-      <section id="map-widget" aria-label="Minimap">
-        <section id="flight-hud" aria-label="Flight HUD">
-          <span class="flight-hud__label">Afstand tot bestemming</span>
-          <output id="flight-distance" aria-live="off">Kies een bestemming</output>
-        </section>
-        <div id="map"></div>
-        <button id="follow-car" type="button" aria-controls="map" hidden>
-          Volg auto
-        </button>
-        <div id="destination-error" class="destination-error" role="alert" hidden></div>
-        <div id="destination-panel" class="destination-panel" hidden>
-          <div class="destination-panel__details">
-            <span class="destination-panel__title">Bestemming</span>
-            <output id="destination-coordinates"></output>
-          </div>
-          <button id="destination-clear" type="button">Verwijderen</button>
-        </div>
-      </section>
-    </main>
+    <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

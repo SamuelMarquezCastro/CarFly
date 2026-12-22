@@ -8,7 +8,6 @@ import { createPhotoTiles } from './photo-tiles.js'
 import { createSky } from './sky.js'
 import { createBeacon } from './beacon.js'
 import { createFlightTracker } from './flight-tracker.js'
-import { createFlightResult } from './flight-result.js'
 import { worldToLatLng, latLngToWorld } from '../geo.js'
 
 // Kleur van de horizon in de HDRI; de mist in de verte krijgt dezelfde kleur
@@ -107,7 +106,6 @@ export function createScene(canvas) {
   const beacon = createBeacon()
   scene.add(beacon.group)
   const flightTracker = createFlightTracker()
-  const flightResult = createFlightResult(canvas.parentElement)
   let destinationLatLng = null
 
   // Wordt opgeroepen vanuit main.js als je op de minimap een bestemming kiest
@@ -115,7 +113,6 @@ export function createScene(canvas) {
     destinationLatLng = latLng
     beacon.group.visible = Boolean(latLng)
     beacon.setReached(false)
-    flightResult.hide()
 
     if (latLng) {
       flightTracker.start(car)
@@ -159,7 +156,6 @@ export function createScene(canvas) {
       const result = flightTracker.update(delta, car, target)
       if (result) {
         beacon.setReached(true)
-        flightResult.show(result)
         // Andere delen van de app (straks de API) kunnen hierop reageren
         window.dispatchEvent(
           new CustomEvent('carfly:flight-finished', {
