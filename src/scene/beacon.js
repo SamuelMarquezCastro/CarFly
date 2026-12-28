@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { color, mix, sin, time, uniform, uv } from 'three/tsl'
+import { glowMrt } from './bloom.js'
 
 const BEAM_HEIGHT = 400
 
@@ -27,6 +28,7 @@ export function createBeacon() {
   beamMaterial.fog = false
   beamMaterial.colorNode = beaconColor
   beamMaterial.opacityNode = uv().y.oneMinus().pow(1.5).mul(pulse).mul(0.9)
+  beamMaterial.mrtNode = glowMrt(0.6)
 
   const beam = new THREE.Mesh(
     new THREE.CylinderGeometry(3, 3, BEAM_HEIGHT, 32, 1, true),
@@ -46,6 +48,7 @@ export function createBeacon() {
   ringMaterial.fog = false
   ringMaterial.colorNode = beaconColor
   ringMaterial.opacityNode = pulse
+  ringMaterial.mrtNode = glowMrt(1)
 
   const ringGeometry = new THREE.RingGeometry(12, 15, 64)
   ringGeometry.rotateX(-Math.PI / 2)
