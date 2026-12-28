@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
 import './scene.css'
 import { createCar } from './car.js'
-import { createFlightControls } from './flight-controls.js'
+import { createFlightControls, MAX_SPEED } from './flight-controls.js'
+import { createControlsHint } from './controls-hint.js'
 import { createCarShadow } from './car-shadow.js'
 import { createOsmBuildings } from './osm-buildings.js'
 import { createPhotoTiles } from './photo-tiles.js'
@@ -9,6 +10,10 @@ import { createSky } from './sky.js'
 import { createBeacon } from './beacon.js'
 import { createFlightTracker } from './flight-tracker.js'
 import { worldToLatLng, latLngToWorld } from '../geo.js'
+
+// Kijkhoek van de camera: breder bij hoge snelheid, voor meer snelheidsgevoel
+const BASE_FOV = 60
+const MAX_EXTRA_FOV = 12
 
 // Kleur van de horizon in de HDRI; de mist in de verte krijgt dezelfde kleur
 const HAZE_COLOR = 0xd3e0ea
@@ -26,7 +31,7 @@ export function createScene(canvas) {
     : new THREE.Fog(HAZE_COLOR, 150, 1200)
 
   const camera = new THREE.PerspectiveCamera(
-    60,
+    BASE_FOV,
     window.innerWidth / window.innerHeight,
     0.5,
     5000,
@@ -53,6 +58,7 @@ export function createScene(canvas) {
   const car = createCar()
   scene.add(car)
   const updateFlight = createFlightControls(car)
+  createControlsHint(canvas.parentElement)
 
   const carShadow = createCarShadow()
   scene.add(carShadow.shadow)
@@ -142,6 +148,14 @@ export function createScene(canvas) {
     )
     cameraGoal.add(car.position)
     camera.position.lerp(cameraGoal, 1 - Math.exp(-4 * delta))
+
+    // Hoe sneller vooruit, hoe breder de kijkhoek (0 = stil, 1 = topsnelheid)
+    const speedRatio = Math.max(0, car.userData.speed ?? 0) / MAX_SPEED
+    const targetFov = BASE_FOV + MAX_EXTRA_FOV * speedRatio
+    if (Math.abs(camera.fov - targetFov) > 0.01) {
+      camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 3, delta)
+      camera.updateProjectionMatrix()
+    }
 
     lookTarget.copy(car.position)
     lookTarget.y += 1
