@@ -24,6 +24,44 @@ npm run dev
 
 Open daarna de link in de terminal (meestal http://localhost:5173).
 
+## Besturing
+
+| Toets | Actie |
+| --- | --- |
+| `W` / `↑` | Versnellen |
+| `S` / `↓` | Afremmen en achteruit |
+| `A` / `←` | Naar links draaien |
+| `D` / `→` | Naar rechts draaien |
+| `Space` | Stijgen |
+| `Shift` | Dalen |
+| `R` | Terug naar de startplek |
+| `H` | Uitleg over de besturing tonen of verbergen |
+
+Onderaan het scherm staat een korte uitleg die verdwijnt zodra je begint te vliegen. Bij hoge snelheid wordt de kijkhoek van de camera breder.
+
+## Fotorealistische 3D-stad
+
+Zonder extra instellingen toont CarFly eigen 3D-blokken uit OpenStreetMap-gebouwen. Voor de fotorealistische stad (Google Photorealistic 3D Tiles) heb je een gratis token van Cesium ion nodig:
+
+1. Maak een gratis account op [Cesium ion](https://ion.cesium.com/).
+2. Voeg in de **Asset Depot** het asset **Google Photorealistic 3D Tiles** toe aan je account.
+3. Kopieer een token bij **Access Tokens**.
+4. Maak in de hoofdmap van het project een bestand `.env.local` met:
+
+   ```
+   VITE_CESIUM_ION_TOKEN=plak-hier-je-eigen-token
+   ```
+
+5. Herstart `npm run dev`.
+
+`.env.local` staat in `.gitignore`: zet je token nooit in een commit. `.env.example` toont alleen welke variabele nodig is.
+
+## Bronnen
+
+- Kaart en gebouwen: © OpenStreetMap contributors
+- Fotorealistische 3D-stad: Google Photorealistic 3D Tiles via Cesium ion
+- Lucht (HDRI): [Poly Haven](https://polyhaven.com/), CC0
+
 ## Werkwijze
 
 1. Maak een issue met een template op GitHub.

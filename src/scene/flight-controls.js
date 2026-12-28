@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 
-const MAX_SPEED = 60
+export const MAX_SPEED = 60
 const ACCELERATION = 25
 const TURN_SPEED = 1.5
 const CLIMB_SPEED = 20
@@ -8,10 +8,15 @@ const MAX_HEIGHT = 400
 
 export function createFlightControls(car) {
   const keys = new Set()
+  let resetRequested = false
+  // Startpositie wordt bij het eerste frame onthouden (dan staat de auto al op zijn plek)
+  let startPosition = null
+  let startRotationY = 0
 
   window.addEventListener('keydown', (event) => {
     // Niet sturen als je op een knop staat, anders klikt spatie ook die knop
     if (event.target instanceof HTMLButtonElement) return
+    if (event.code === 'KeyR' && !event.repeat) resetRequested = true
     keys.add(event.code)
   })
   window.addEventListener('keyup', (event) => keys.delete(event.code))
@@ -21,8 +26,25 @@ export function createFlightControls(car) {
   const isDown = (...codes) => codes.some((code) => keys.has(code))
   let speed = 0
 
+  // Zet de auto terug op de startplek, stil en recht
+  function reset() {
+    speed = 0
+    car.position.copy(startPosition)
+    car.rotation.set(0, startRotationY, 0)
+  }
+
   // delta = aantal seconden sinds het vorige frame
   return function update(delta) {
+    if (!startPosition) {
+      startPosition = car.position.clone()
+      startRotationY = car.rotation.y
+    }
+
+    if (resetRequested) {
+      resetRequested = false
+      reset()
+    }
+
     if (isDown('KeyW', 'ArrowUp')) {
       speed += ACCELERATION * delta
     } else if (isDown('KeyS', 'ArrowDown')) {

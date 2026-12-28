@@ -90,3 +90,38 @@
   outline: 2px solid #ffffff;
   outline-offset: 2px;
 }
+.controls-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 1rem;
+  max-width: calc(100% - 2rem);
+  padding: 0.6rem 1rem;
+  border-radius: 0.6rem;
+  background: rgb(17 19 21 / 80%);
+  color: #ffffff;
+  font-family: system-ui, sans-serif;
+  font-size: 0.8rem;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+
+.controls-hint--hidden {
+  opacity: 0;
+}
+
+.controls-hint kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-right: 0.2rem;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 0.25rem;
+  font-family: inherit;
+  font-weight: 700;
+  text-align: center;
+}
