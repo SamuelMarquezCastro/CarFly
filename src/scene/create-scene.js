@@ -9,6 +9,8 @@ import { createPhotoTiles } from './photo-tiles.js'
 import { createSky } from './sky.js'
 import { createBeacon } from './beacon.js'
 import { createFlightTracker } from './flight-tracker.js'
+import { createRings, RING_BONUS } from './rings.js'
+import { createBloom } from './bloom.js'
 import { worldToLatLng, latLngToWorld } from '../geo.js'
 
 // Kijkhoek van de camera: breder bij hoge snelheid, voor meer snelheidsgevoel
@@ -113,6 +115,15 @@ export function createScene(canvas) {
   scene.add(beacon.group)
   const flightTracker = createFlightTracker()
   let destinationLatLng = null
+  // true zolang je onderweg bent; na de landing tellen ringen niet meer
+  let flightActive = false
+
+  // Ringen-parcours tussen start en bestemming
+  const rings = createRings(canvas.parentElement)
+  scene.add(rings.group)
+
+  // Gloed op lichtzuil, ringen en motoren
+  const bloom = createBloom(renderer, scene, camera)
 
   // Wordt opgeroepen vanuit main.js als je op de minimap een bestemming kiest
   function setDestination(latLng) {
@@ -122,8 +133,20 @@ export function createScene(canvas) {
 
     if (latLng) {
       flightTracker.start(car)
+      flightActive = true
+
+      // Parcours van de huidige positie van de auto naar de bestemming
+      const start = geo.worldToLatLng(car.position.x, car.position.z)
+      const target = geo.latLngToWorld(latLng.lat, latLng.lng)
+      const distanceM = Math.hypot(
+        car.position.x - target.x,
+        car.position.z - target.z,
+      )
+      rings.build(start, latLng, distanceM)
     } else {
       flightTracker.stop()
+      flightActive = false
+      rings.clear()
     }
   }
 
@@ -166,10 +189,19 @@ export function createScene(canvas) {
       const target = geo.latLngToWorld(destinationLatLng.lat, destinationLatLng.lng)
       beacon.group.position.set(target.x, 0, target.z)
       beacon.update(delta)
+      rings.update(delta, car, geo, flightActive)
 
       const result = flightTracker.update(delta, car, target)
       if (result) {
+        flightActive = false
         beacon.setReached(true)
+
+        // Bonus voor elke ring waar je door gevlogen bent
+        const { ringsHit, ringsTotal } = rings.getStats()
+        result.ringsHit = ringsHit
+        result.ringsTotal = ringsTotal
+        result.score += ringsHit * RING_BONUS
+
         // Andere delen van de app (straks de API) kunnen hierop reageren
         window.dispatchEvent(
           new CustomEvent('carfly:flight-finished', {
@@ -181,7 +213,7 @@ export function createScene(canvas) {
 
     photoTiles?.update(delta)
 
-    renderer.render(scene, camera)
+    bloom.render()
   })
 
   window.addEventListener('resize', () => {

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { color, mix, sin, time, uniform } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { glowMrt } from './bloom.js'
 
 const WHEEL_NAMES = [
   'wheel_front_left',
@@ -36,6 +37,8 @@ export function createCar() {
   glow.colorNode = mix(color(0xff7a1a), color(0x4fd8ff), thrust).mul(
     sin(time.mul(20)).mul(0.15).add(0.85),
   )
+  // Hover-ringen en thrusters gloeien mee in de bloom
+  glow.mrtNode = glowMrt(1.5)
 
   const wheels = []
 
