@@ -11,6 +11,9 @@ import { createBeacon } from './beacon.js'
 import { createFlightTracker } from './flight-tracker.js'
 import { createRings, RING_BONUS } from './rings.js'
 import { createBloom } from './bloom.js'
+import { createMenuCamera } from './menu-camera.js'
+import { createSpawner } from './spawn.js'
+import { DEFAULT_START, findStartLocation } from '../start-locations.js'
 import { worldToLatLng, latLngToWorld } from '../geo.js'
 
 // Kijkhoek van de camera: breder bij hoge snelheid, voor meer snelheidsgevoel
@@ -60,7 +63,9 @@ export function createScene(canvas) {
   const car = createCar()
   scene.add(car)
   const updateFlight = createFlightControls(car)
-  createControlsHint(canvas.parentElement)
+  const controlsHint = createControlsHint(canvas.parentElement)
+  // Pas tonen als het startscherm weg is
+  controlsHint.hidden = true
 
   const carShadow = createCarShadow()
   scene.add(carShadow.shadow)
@@ -78,8 +83,6 @@ export function createScene(canvas) {
 
     // De nepschaduw ligt op y = 0 en klopt niet met echte gebouwen
     carShadow.shadow.visible = false
-    // Start ruim boven de daken
-    car.position.y = 80
   } else {
     // Grijze grond als straten; groot genoeg zodat je niet van de rand kan vliegen
     const ground = new THREE.Mesh(
@@ -95,8 +98,6 @@ export function createScene(canvas) {
     )
     scene.add(buildings)
 
-    // Start boven de daken van de Grote Markt
-    car.position.y = 40
   }
 
   // Omrekening 3D <-> kaart voor de minimap.
@@ -117,6 +118,33 @@ export function createScene(canvas) {
   let destinationLatLng = null
   // true zolang je onderweg bent; na de landing tellen ringen niet meer
   let flightActive = false
+  // true = bestemming gekozen, maar de auto staat nog niet klaar (stad laadt of menu open)
+  let flightPending = false
+  // Zolang het startscherm open is: geen besturing en filmische camera (menu-camera.js)
+  let menuOpen = true
+  let orbitAngle = 0
+  const menuCamera = createMenuCamera({ camera, car, renderer })
+
+  function setMenuOpen(open) {
+    menuOpen = open
+    controlsHint.hidden = open
+    menuCamera.setOpen(open)
+  }
+
+  // Start de vlucht: tracker aan en ringen-parcours van de auto naar de bestemming
+  function startFlight() {
+    flightPending = false
+    flightActive = true
+    flightTracker.start(car)
+
+    const start = geo.worldToLatLng(car.position.x, car.position.z)
+    const target = geo.latLngToWorld(destinationLatLng.lat, destinationLatLng.lng)
+    const distanceM = Math.hypot(
+      car.position.x - target.x,
+      car.position.z - target.z,
+    )
+    rings.build(start, destinationLatLng, distanceM)
+  }
 
   // Ringen-parcours tussen start en bestemming
   const rings = createRings(canvas.parentElement)
@@ -132,38 +160,36 @@ export function createScene(canvas) {
     beacon.setReached(false)
 
     if (latLng) {
-      flightTracker.start(car)
-      flightActive = true
-
-      // Parcours van de huidige positie van de auto naar de bestemming
-      const start = geo.worldToLatLng(car.position.x, car.position.z)
-      const target = geo.latLngToWorld(latLng.lat, latLng.lng)
-      const distanceM = Math.hypot(
-        car.position.x - target.x,
-        car.position.z - target.z,
-      )
-      rings.build(start, latLng, distanceM)
+      // De vlucht start pas als de auto echt op zijn startplek staat (zie animatielus)
+      flightPending = true
+      flightActive = false
+      flightTracker.stop()
+      rings.clear()
     } else {
+      flightPending = false
       flightTracker.stop()
       flightActive = false
       rings.clear()
     }
   }
 
+  // Startlocatie: het startscherm roept spawnAt(locatie) op.
+  // Bij het laden starten we op ?start=... uit de URL, of anders op de Grote Markt.
+  const spawner = createSpawner({ car, photoTiles, geo })
+  function spawnAt(location) {
+    if (!spawner.spawnAt(location)) spawner.spawnAt(DEFAULT_START)
+    // Al een bestemming? Dan start de vlucht opnieuw vanaf de nieuwe plek
+    if (destinationLatLng) setDestination(destinationLatLng)
+  }
+  const startId = new URLSearchParams(window.location.search).get('start')
+  spawnAt(findStartLocation(startId) ?? DEFAULT_START)
+
   const cameraGoal = new THREE.Vector3()
   const lookTarget = new THREE.Vector3()
   let lastTime = 0
 
-  renderer.setAnimationLoop((time) => {
-    // time is in milliseconden; max 0.1 s zodat er niks verspringt na een pauze
-    const delta = lastTime ? Math.min((time - lastTime) / 1000, 0.1) : 0
-    lastTime = time
-
-    updateFlight(delta)
-    car.userData.animate(delta)
-    carShadow.update(car)
-
-    // Camera: 12 achter en 5 boven de auto, en vloeiend daarheen schuiven
+  // Gewone vlucht: 12 achter en 5 boven de auto, en vloeiend daarheen schuiven
+  function updateFollowCamera(delta) {
     cameraGoal.set(
       Math.sin(car.rotation.y) * 12,
       5,
@@ -183,6 +209,32 @@ export function createScene(canvas) {
     lookTarget.copy(car.position)
     lookTarget.y += 1
     camera.lookAt(lookTarget)
+  }
+
+  renderer.setAnimationLoop((time) => {
+    // time is in milliseconden; max 0.1 s zodat er niks verspringt na een pauze
+    const delta = lastTime ? Math.min((time - lastTime) / 1000, 0.1) : 0
+    lastTime = time
+
+    spawner.update(delta)
+    if (flightPending && !menuOpen && !spawner.isWaiting()) startFlight()
+    if (!menuOpen) updateFlight(delta)
+    car.userData.animate(delta)
+    carShadow.update(car)
+
+    if (spawner.isWaiting()) {
+      // Stad laadt: van boven naar de startplek kijken. Enkel wat de camera ziet
+      // wordt geladen, en we hebben de grond onder de auto nodig om te kunnen meten.
+      orbitAngle += delta * 0.15
+      camera.position.set(
+        car.position.x + Math.sin(orbitAngle) * 60,
+        60,
+        car.position.z + Math.cos(orbitAngle) * 60,
+      )
+      camera.lookAt(car.position.x, 0, car.position.z)
+    } else if (!menuCamera.update(delta)) {
+      updateFollowCamera(delta)
+    }
 
     if (destinationLatLng) {
       // Elke keer omrekenen: zo staat de zuil exact goed zodra de 3D-tiles geplaatst zijn
@@ -222,5 +274,16 @@ export function createScene(canvas) {
     renderer.setSize(window.innerWidth, window.innerHeight)
   })
 
-  return { scene, camera, renderer, car, geo, setDestination }
+  return {
+    scene,
+    camera,
+    renderer,
+    car,
+    geo,
+    setDestination,
+    spawnAt,
+    setMenuOpen,
+    setMenuShot: menuCamera.setShot,
+    isLoading: spawner.isWaiting,
+  }
 }

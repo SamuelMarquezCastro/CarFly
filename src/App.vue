@@ -4,6 +4,8 @@ import FlightHud from './components/FlightHud.vue'
 import MiniMap from './components/MiniMap.vue'
 import DestinationPanel from './components/DestinationPanel.vue'
 import FlightResult from './components/FlightResult.vue'
+import StartScreen from './components/StartScreen.vue'
+import { DEFAULT_START, START_LOCATIONS, findStartLocation } from './start-locations.js'
 import { createScene } from './scene/create-scene.js'
 import {
   clearDestination,
@@ -12,6 +14,14 @@ import {
 } from './destination-state.js'
 
 const sceneCanvas = ref(null)
+// false = startscherm open, true = aan het vliegen
+const started = ref(false)
+// true zolang de 3D-stad op de startplek nog laadt
+const cityLoading = ref(false)
+// Zelfde startplek als de 3D-scène: ?start=... uit de URL, of de Grote Markt
+const initialLocation =
+  findStartLocation(new URLSearchParams(window.location.search).get('start')) ??
+  DEFAULT_START
 const destination = ref(null)
 const destinationError = ref('')
 const distance = ref('Kies een bestemming')
@@ -79,6 +89,32 @@ function handleDestinationClear() {
   }
 }
 
+// Andere startplek gekozen in het menu: de stad erachter verandert mee
+function handleStartPreview(location) {
+  sceneController?.spawnAt(location)
+}
+
+// Andere rij in het menu: de camera toont een ander shot van de auto
+function handleMenuRow(row) {
+  sceneController?.setMenuShot(row)
+}
+
+function handleStart({ location }) {
+  // Een bewaarde bestemming aan de andere kant van de wereld kan je niet bereiken
+  // (1 graad is ongeveer 100 km)
+  if (
+    destination.value &&
+    Math.abs(destination.value.lat - location.lat) +
+      Math.abs(destination.value.lng - location.lng) >
+      1
+  ) {
+    handleDestinationClear()
+  }
+
+  started.value = true
+  sceneController?.setMenuOpen(false)
+}
+
 function updateCarOnMap(timestamp) {
   if (sceneController) {
     const { x, z } = sceneController.car.position
@@ -89,6 +125,7 @@ function updateCarOnMap(timestamp) {
     const heading = headingFromLatLng(position, nose)
 
     carState.value = { position, heading }
+    cityLoading.value = sceneController.isLoading()
 
     if (timestamp - lastDistanceUpdate >= 200) {
       updateDestinationDistance()
@@ -123,7 +160,11 @@ onBeforeUnmount(() => {
   <main id="app">
     <canvas id="scene" ref="sceneCanvas" aria-hidden="true"></canvas>
 
-    <section id="map-widget" aria-label="Minimap">
+    <section
+      id="map-widget"
+      aria-label="Minimap"
+      :style="{ visibility: started ? 'visible' : 'hidden' }"
+    >
       <FlightHud :distance="distance" />
       <MiniMap
         :destination="destination"
@@ -138,5 +179,27 @@ onBeforeUnmount(() => {
     </section>
 
     <FlightResult :destination="destination" />
+
+    <Transition name="start-fade">
+      <StartScreen
+        v-if="!started"
+        :locations="START_LOCATIONS"
+        :initial-location-id="initialLocation.id"
+        :loading="cityLoading"
+        @focus-row="handleMenuRow"
+        @preview="handleStartPreview"
+        @start="handleStart"
+      />
+    </Transition>
   </main>
 </template>
+
+<style>
+.start-fade-leave-active {
+  transition: opacity 0.6s ease;
+}
+
+.start-fade-leave-to {
+  opacity: 0;
+}
+</style>

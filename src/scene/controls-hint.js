@@ -22,6 +22,10 @@ export function createControlsHint(container) {
   container.appendChild(hint)
 
   window.addEventListener('keydown', (event) => {
+    // Typen in een invoerveld (bv. pilootnaam) telt niet
+    if (event.target instanceof HTMLInputElement) return
+    // Pijltjes in het startscherm tellen ook niet
+    if (hint.hidden) return
     if (event.code === 'KeyH' && !event.repeat) {
       hint.classList.toggle('controls-hint--hidden')
     } else if (FLIGHT_KEYS.has(event.code)) {

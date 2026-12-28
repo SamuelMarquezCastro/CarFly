@@ -92,14 +92,13 @@
 }
 .controls-hint {
   position: absolute;
-  left: 50%;
-  bottom: 1.5rem;
-  transform: translateX(-50%);
+  left: 1.5rem;
+  bottom: 2.75rem;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 0.4rem 1rem;
-  max-width: calc(100% - 2rem);
+  /* Ruimte vrijhouden voor de minimap rechts */
+  max-width: calc(100% - clamp(280px, 28vw, 380px) - 4.5rem);
   padding: 0.6rem 1rem;
   border-radius: 0.6rem;
   background: rgb(17 19 21 / 80%);
@@ -129,7 +128,7 @@
 .ring-counter {
   position: absolute;
   left: 50%;
-  bottom: 5rem;
+  bottom: 7rem;
   transform: translateX(-50%);
   padding: 0.35rem 0.9rem;
   border-radius: 999px;
@@ -146,4 +145,15 @@
 
 .ring-counter[hidden] {
   display: none;
+}
+
+.controls-hint[hidden] {
+  display: none;
+}
+
+/* Op een gsm is er geen toetsenbord, dus ook geen toetsenuitleg */
+@media (max-width: 640px) {
+  .controls-hint {
+    display: none;
+  }
 }
