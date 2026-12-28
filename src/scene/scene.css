@@ -125,3 +125,25 @@
   font-weight: 700;
   text-align: center;
 }
+
+.ring-counter {
+  position: absolute;
+  left: 50%;
+  bottom: 5rem;
+  transform: translateX(-50%);
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: rgb(17 19 21 / 80%);
+  color: #ffc800;
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.ring-counter[hidden] {
+  display: none;
+}
