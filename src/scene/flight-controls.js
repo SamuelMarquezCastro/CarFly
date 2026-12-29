@@ -14,8 +14,14 @@ export function createFlightControls(car) {
   let startRotationY = 0
 
   window.addEventListener('keydown', (event) => {
-    // Niet sturen als je op een knop staat, anders klikt spatie ook die knop
-    if (event.target instanceof HTMLButtonElement) return
+    // Niet sturen als je op een knop of in een invoerveld staat
+    // (anders klikt spatie de knop, of stuur je de auto terwijl je je naam typt)
+    if (
+      event.target instanceof HTMLButtonElement ||
+      event.target instanceof HTMLInputElement
+    ) {
+      return
+    }
     if (event.code === 'KeyR' && !event.repeat) resetRequested = true
     keys.add(event.code)
   })
@@ -26,10 +32,11 @@ export function createFlightControls(car) {
   const isDown = (...codes) => codes.some((code) => keys.has(code))
   let speed = 0
 
-  // Zet de auto terug op de startplek, stil en recht
+  // Zet de auto terug op de startplek, stil en recht.
+  // Na het spawnen op een startlocatie staat die plek in car.userData.spawnPosition.
   function reset() {
     speed = 0
-    car.position.copy(startPosition)
+    car.position.copy(car.userData.spawnPosition ?? startPosition)
     car.rotation.set(0, startRotationY, 0)
   }
 
@@ -38,6 +45,14 @@ export function createFlightControls(car) {
     if (!startPosition) {
       startPosition = car.position.clone()
       startRotationY = car.rotation.y
+    }
+
+    // Tijdens het spawnen (stad laadt nog) staat de auto stil
+    if (car.userData.frozen) {
+      speed = 0
+      car.userData.speed = 0
+      resetRequested = false
+      return
     }
 
     if (resetRequested) {
