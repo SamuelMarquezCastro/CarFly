@@ -12,6 +12,7 @@ const SHOTS = {
   location: { angle: 0.75, radius: 13, height: 5.5, lookY: 1.5, fov: 48, shiftX: 0.2, shiftY: 0.05 },
   mission: { angle: 0.6, radius: 9.2, height: 2, lookY: 0.6, fov: 36, shiftX: 0.21, shiftY: 0.05 },
   pilot: { angle: 1.85, radius: 9.6, height: 1.4, lookY: 0.7, fov: 36, shiftX: 0.23, shiftY: 0.05 },
+  result: { angle: 2.3, radius: 9.5, height: 1.8, lookY: 0.9, fov: 40, shiftX: 0.21, shiftY: 0.05 },
   launch: { angle: 2.55, radius: 7.8, height: 0.7, lookY: 0.7, fov: 36, shiftX: 0.21, shiftY: 0.05 },
 }
 // Zelfde plek als de gewone volgcamera in create-scene.js
@@ -22,7 +23,7 @@ const MENU_EXPOSURE = 0.5
 const FLIGHT_EXPOSURE = 1
 const LAUNCH_SECONDS = 2.4
 
-export function createMenuCamera({ camera, car, renderer }) {
+export function createMenuCamera({ camera, car, renderer, collider }) {
   const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const now = { ...SHOTS.title }
   const lookTarget = new THREE.Vector3()
@@ -30,6 +31,10 @@ export function createMenuCamera({ camera, car, renderer }) {
   let open = true
   let launchTimer = 0
   let elapsed = 0
+  // Dichterbij als er een muur tussen de camera en de auto staat
+  let wallTimer = 0
+  let freeDistance = Infinity
+  let usedDistance = null
 
   renderer.toneMappingExposure = MENU_EXPOSURE
 
@@ -41,6 +46,7 @@ export function createMenuCamera({ camera, car, renderer }) {
     setOpen(isOpen) {
       open = isOpen
       launchTimer = isOpen ? 0 : LAUNCH_SECONDS
+      if (isOpen) usedDistance = null
     },
 
     // Geeft true zolang deze camera het beeld bepaalt
@@ -64,14 +70,32 @@ export function createMenuCamera({ camera, car, renderer }) {
       const height = window.innerHeight
       const narrow = width <= 640
       // Smal scherm: verder weg, anders past de auto er niet op
-      const distance = open ? now.radius * Math.max(1, (1.1 * height) / width) : now.radius
+      const wanted = open ? now.radius * Math.max(1, (1.1 * height) / width) : now.radius
       // Heel traag heen en weer, zodat het beeld nooit stilstaat
       const drift = open && !calmMotion ? Math.sin(elapsed * 0.25) * 0.14 : 0
       const angle = car.rotation.y + now.angle + drift
 
+      const cameraY = car.position.y + now.height
+      wallTimer -= delta
+      if (wallTimer <= 0) {
+        wallTimer = 0.1
+        freeDistance =
+          collider.freeDistance(
+            car.position.x,
+            cameraY,
+            car.position.z,
+            Math.sin(angle),
+            Math.cos(angle),
+            wanted + 2,
+          ) - 1
+      }
+      const allowed = Math.max(3.5, Math.min(wanted, freeDistance))
+      usedDistance = THREE.MathUtils.damp(usedDistance ?? allowed, allowed, 8, delta)
+      const distance = usedDistance
+
       camera.position.set(
         car.position.x + Math.sin(angle) * distance,
-        car.position.y + now.height,
+        cameraY,
         car.position.z + Math.cos(angle) * distance,
       )
       lookTarget.copy(car.position)

@@ -8,8 +8,11 @@ import { createOsmBuildings } from './osm-buildings.js'
 import { createPhotoTiles } from './photo-tiles.js'
 import { createSky } from './sky.js'
 import { createBeacon } from './beacon.js'
-import { createFlightTracker } from './flight-tracker.js'
-import { createRings, RING_BONUS } from './rings.js'
+import { createMissionRunner, CRASH_PENALTY, RING_BONUS } from './mission-runner.js'
+import { createCollider } from './collider.js'
+import { createCargo } from './cargo.js'
+import { createFlightAudio } from './flight-audio.js'
+import { createRings } from './rings.js'
 import { createBloom } from './bloom.js'
 import { createMenuCamera } from './menu-camera.js'
 import { createSpawner } from './spawn.js'
@@ -62,7 +65,6 @@ export function createScene(canvas) {
 
   const car = createCar()
   scene.add(car)
-  const updateFlight = createFlightControls(car)
   const controlsHint = createControlsHint(canvas.parentElement)
   // Pas tonen als het startscherm weg is
   controlsHint.hidden = true
@@ -71,6 +73,7 @@ export function createScene(canvas) {
   scene.add(carShadow.shadow)
 
   let photoTiles = null
+  let buildings = null
 
   if (usePhotoTiles) {
     photoTiles = createPhotoTiles({
@@ -86,18 +89,17 @@ export function createScene(canvas) {
   } else {
     // Grijze grond als straten; groot genoeg zodat je niet van de rand kan vliegen
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(2000, 2000),
+      new THREE.PlaneGeometry(4000, 4000),
       new THREE.MeshStandardMaterial({ color: 0x8e9399 }),
     )
     ground.rotation.x = -Math.PI / 2
     scene.add(ground)
 
-    const buildings = createOsmBuildings(
+    buildings = createOsmBuildings(
       '/data/mechelen-buildings.geojson',
       canvas.parentElement,
     )
-    scene.add(buildings)
-
+    scene.add(buildings.group)
   }
 
   // Omrekening 3D <-> kaart voor de minimap.
@@ -111,66 +113,190 @@ export function createScene(canvas) {
     },
   }
 
-  // Waypoint in 3D, vluchtgegevens en scorescherm
+  const collider = createCollider({ photoTiles, buildings })
   const beacon = createBeacon()
   scene.add(beacon.group)
-  const flightTracker = createFlightTracker()
-  let destinationLatLng = null
-  // true zolang je onderweg bent; na de landing tellen ringen niet meer
-  let flightActive = false
-  // true = bestemming gekozen, maar de auto staat nog niet klaar (stad laadt of menu open)
-  let flightPending = false
-  // Zolang het startscherm open is: geen besturing en filmische camera (menu-camera.js)
-  let menuOpen = true
-  let orbitAngle = 0
-  const menuCamera = createMenuCamera({ camera, car, renderer })
-
-  function setMenuOpen(open) {
-    menuOpen = open
-    controlsHint.hidden = open
-    menuCamera.setOpen(open)
-  }
-
-  // Start de vlucht: tracker aan en ringen-parcours van de auto naar de bestemming
-  function startFlight() {
-    flightPending = false
-    flightActive = true
-    flightTracker.start(car)
-
-    const start = geo.worldToLatLng(car.position.x, car.position.z)
-    const target = geo.latLngToWorld(destinationLatLng.lat, destinationLatLng.lng)
-    const distanceM = Math.hypot(
-      car.position.x - target.x,
-      car.position.z - target.z,
-    )
-    rings.build(start, destinationLatLng, distanceM)
-  }
-
-  // Ringen-parcours tussen start en bestemming
-  const rings = createRings(canvas.parentElement)
+  const rings = createRings(collider)
   scene.add(rings.group)
+  const cargo = createCargo(car)
+  scene.add(cargo.group)
+  const audio = createFlightAudio()
+  const runner = createMissionRunner()
 
   // Gloed op lichtzuil, ringen en motoren
   const bloom = createBloom(renderer, scene, camera)
 
-  // Wordt opgeroepen vanuit main.js als je op de minimap een bestemming kiest
-  function setDestination(latLng) {
-    destinationLatLng = latLng
-    beacon.group.visible = Boolean(latLng)
-    beacon.setReached(false)
+  // menu = startscherm, flying = je bestuurt de auto, landed = resultaat in beeld
+  let mode = 'menu'
+  let orbitAngle = 0
+  const menuCamera = createMenuCamera({ camera, car, renderer, collider })
 
-    if (latLng) {
-      // De vlucht start pas als de auto echt op zijn startplek staat (zie animatielus)
-      flightPending = true
-      flightActive = false
-      flightTracker.stop()
-      rings.clear()
-    } else {
-      flightPending = false
-      flightTracker.stop()
-      flightActive = false
-      rings.clear()
+  // Opdracht die begint zodra de auto klaarstaat (de stad moet geladen zijn)
+  let pendingMission = null
+  // Waar de opdracht begon, om opnieuw te proberen met R
+  let missionStart = null
+  let beaconHeight = 0
+  let beaconTimer = 0
+
+  // Korte melding in de HUD (bv. "Ring +500")
+  function notify(text, tone = 'info') {
+    window.dispatchEvent(new CustomEvent('carfly:notice', { detail: { text, tone } }))
+  }
+
+  const controls = createFlightControls(car, {
+    collider,
+    onRestart: () => restartMission(),
+    onCrash() {
+      audio.crash()
+      if (!runner.stop) return
+      runner.addCrash()
+      notify(`Botsing −${CRASH_PENALTY}`, 'bad')
+    },
+  })
+
+  function setMode(nextMode) {
+    if (nextMode === mode) return
+    mode = nextMode
+    controlsHint.hidden = mode !== 'flying'
+    menuCamera.setOpen(mode !== 'flying')
+  }
+
+  // Volgende stuk van de route: lichtzuil, ringen en richttijd
+  function startLeg() {
+    const stop = runner.stop
+    beacon.group.visible = Boolean(stop)
+    beacon.setReached(false)
+    beaconHeight = 0
+    beaconTimer = 0
+    rings.clear()
+    if (!stop) return
+
+    const start = geo.worldToLatLng(car.position.x, car.position.z)
+    const target = geo.latLngToWorld(stop.lat, stop.lng)
+    const distanceM = Math.hypot(car.position.x - target.x, car.position.z - target.z)
+    runner.addLeg(distanceM, rings.build(start, stop, distanceM))
+  }
+
+  // Start een opdracht vanaf de plek waar de auto nu staat
+  function startMission(mission) {
+    pendingMission = mission
+    setMode('flying')
+    audio.start()
+  }
+
+  function beginPendingMission() {
+    // Vertrekken vanaf de plek waar de auto nu staat
+    controls.place(car.position, car.rotation.y)
+    missionStart = {
+      mission: pendingMission,
+      position: car.position.clone(),
+      rotationY: car.rotation.y,
     }
+    runner.start(pendingMission, car)
+    cargo.startMission(pendingMission)
+    pendingMission = null
+    startLeg()
+  }
+
+  // Zelfde opdracht opnieuw, vanaf het begin
+  function restartMission() {
+    if (!missionStart) return
+    controls.place(missionStart.position, missionStart.rotationY)
+    startMission(missionStart.mission)
+  }
+
+  function endMission() {
+    pendingMission = null
+    missionStart = null
+    runner.clear()
+    rings.clear()
+    cargo.clear()
+    beacon.group.visible = false
+  }
+
+  function openMenu(location) {
+    endMission()
+    controls.stop()
+    spawnAt(location)
+    setMode('menu')
+  }
+
+  function updateMission(delta) {
+    const stop = runner.stop
+    if (!stop) {
+      runner.update(delta, car, null)
+      return
+    }
+
+    // Elke keer omrekenen: zo staat alles exact goed zodra de 3D-tiles geplaatst zijn
+    const target = geo.latLngToWorld(stop.lat, stop.lng)
+
+    // De lichtzuil staat op de grond of op het dak van de bestemming
+    beaconTimer -= delta
+    if (beaconTimer <= 0) {
+      beaconTimer = 1
+      beaconHeight = collider.topAt(target.x, target.z) ?? beaconHeight
+    }
+    beacon.group.position.set(target.x, beaconHeight, target.z)
+    if (stop.kind === 'pickup') {
+      cargo.placeWaitingFriend(
+        target.x,
+        collider.floorAt(target.x + 4, beaconHeight, target.z) ?? beaconHeight,
+        target.z,
+      )
+    }
+
+    const newRings = rings.update(delta, car, geo, true)
+    if (newRings > 0) {
+      runner.addRings(newRings)
+      audio.ring()
+      notify(`Ring +${newRings * RING_BONUS}`, 'good')
+    }
+
+    const event = runner.update(delta, car, target)
+    if (event?.type === 'stop') {
+      cargo.friendBoards()
+      audio.stop()
+      startLeg()
+      notify(`Je vriend is aan boord. Volgende stop: ${runner.stop.name}`, 'good')
+    } else if (event?.type === 'finished') {
+      beacon.setReached(true)
+      cargo.unload(event.result.type)
+      audio.finish()
+      setMode('landed')
+      menuCamera.setShot('result')
+      // De app (en straks de API) reageert hierop
+      window.dispatchEvent(
+        new CustomEvent('carfly:flight-finished', { detail: event.result }),
+      )
+    }
+  }
+
+  // Alles wat de HUD nodig heeft
+  function getTelemetry() {
+    const stop = runner.stop
+    const telemetry = {
+      speedKmh: Math.round(Math.abs(car.userData.speed ?? 0) * 3.6),
+      altitudeM: Math.max(0, Math.round(car.position.y)),
+      durationSec: runner.durationSec,
+      ringsHit: runner.ringsHit,
+      ringsTotal: runner.ringsTotal,
+      mission: runner.mission,
+      stopIndex: runner.stopIndex,
+      stop,
+      distanceM: null,
+      // Richting naar de stop ten opzichte van de neus: 0 = recht vooruit, 90 = rechts
+      bearing: 0,
+    }
+    if (stop) {
+      const target = geo.latLngToWorld(stop.lat, stop.lng)
+      const dx = target.x - car.position.x
+      const dz = target.z - car.position.z
+      telemetry.distanceM = Math.hypot(dx, dz)
+      telemetry.bearing =
+        (Math.atan2(dx, -dz) + car.rotation.y) * THREE.MathUtils.RAD2DEG
+    }
+    return telemetry
   }
 
   // Startlocatie: het startscherm roept spawnAt(locatie) op.
@@ -178,8 +304,7 @@ export function createScene(canvas) {
   const spawner = createSpawner({ car, photoTiles, geo })
   function spawnAt(location) {
     if (!spawner.spawnAt(location)) spawner.spawnAt(DEFAULT_START)
-    // Al een bestemming? Dan start de vlucht opnieuw vanaf de nieuwe plek
-    if (destinationLatLng) setDestination(destinationLatLng)
+    controls.place(car.position, 0)
   }
   const startId = new URLSearchParams(window.location.search).get('start')
   spawnAt(findStartLocation(startId) ?? DEFAULT_START)
@@ -209,6 +334,14 @@ export function createScene(canvas) {
     lookTarget.copy(car.position)
     lookTarget.y += 1
     camera.lookAt(lookTarget)
+
+    // Korte schok na een botsing
+    const shake = car.userData.shake ?? 0
+    if (shake > 0.01) {
+      camera.position.x += (Math.random() - 0.5) * shake * 0.7
+      camera.position.y += (Math.random() - 0.5) * shake * 0.7
+      car.userData.shake = THREE.MathUtils.damp(shake, 0, 6, delta)
+    }
   }
 
   renderer.setAnimationLoop((time) => {
@@ -217,8 +350,16 @@ export function createScene(canvas) {
     lastTime = time
 
     spawner.update(delta)
-    if (flightPending && !menuOpen && !spawner.isWaiting()) startFlight()
-    if (!menuOpen) updateFlight(delta)
+    if (mode === 'flying' && !spawner.isWaiting()) {
+      if (pendingMission) beginPendingMission()
+      controls.update(delta)
+      updateMission(delta)
+    } else if (mode === 'landed') {
+      controls.settle(delta)
+    }
+    if (beacon.group.visible) beacon.update(delta)
+    cargo.update(delta)
+    audio.update(Math.abs(car.userData.speed ?? 0) / MAX_SPEED, mode === 'flying')
     car.userData.animate(delta)
     carShadow.update(car)
 
@@ -234,33 +375,6 @@ export function createScene(canvas) {
       camera.lookAt(car.position.x, 0, car.position.z)
     } else if (!menuCamera.update(delta)) {
       updateFollowCamera(delta)
-    }
-
-    if (destinationLatLng) {
-      // Elke keer omrekenen: zo staat de zuil exact goed zodra de 3D-tiles geplaatst zijn
-      const target = geo.latLngToWorld(destinationLatLng.lat, destinationLatLng.lng)
-      beacon.group.position.set(target.x, 0, target.z)
-      beacon.update(delta)
-      rings.update(delta, car, geo, flightActive)
-
-      const result = flightTracker.update(delta, car, target)
-      if (result) {
-        flightActive = false
-        beacon.setReached(true)
-
-        // Bonus voor elke ring waar je door gevlogen bent
-        const { ringsHit, ringsTotal } = rings.getStats()
-        result.ringsHit = ringsHit
-        result.ringsTotal = ringsTotal
-        result.score += ringsHit * RING_BONUS
-
-        // Andere delen van de app (straks de API) kunnen hierop reageren
-        window.dispatchEvent(
-          new CustomEvent('carfly:flight-finished', {
-            detail: { ...result, destination: destinationLatLng },
-          }),
-        )
-      }
     }
 
     photoTiles?.update(delta)
@@ -280,9 +394,14 @@ export function createScene(canvas) {
     renderer,
     car,
     geo,
-    setDestination,
     spawnAt,
-    setMenuOpen,
+    startMission,
+    restartMission,
+    openMenu,
+    getTelemetry,
+    setTouchInput: controls.setTouch,
+    setMuted: audio.setMuted,
+    isMuted: audio.isMuted,
     setMenuShot: menuCamera.setShot,
     isLoading: spawner.isWaiting,
   }

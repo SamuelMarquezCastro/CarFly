@@ -66,7 +66,58 @@ function paintBuilding(geometry) {
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
 }
 
+// Zoekt snel hoe hoog het gebouw op (x, z) is. De stad is verdeeld in vakken van 40 m,
+// zodat we maar enkele gebouwen moeten nakijken in plaats van alle 7500.
+function createHeightMap() {
+  const CELL = 40
+  const cells = new Map()
+  const key = (cx, cz) => `${cx},${cz}`
+
+  function isInside(points, x, y) {
+    let inside = false
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const a = points[i]
+      const b = points[j]
+      if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) {
+        inside = !inside
+      }
+    }
+    return inside
+  }
+
+  return {
+    add(polygon, height) {
+      const [outline, ...holes] = polygon.map(ringToPoints)
+      const box = new THREE.Box2().setFromPoints(outline)
+      const building = { outline, holes, height }
+      for (let cx = Math.floor(box.min.x / CELL); cx <= Math.floor(box.max.x / CELL); cx++) {
+        for (let cy = Math.floor(box.min.y / CELL); cy <= Math.floor(box.max.y / CELL); cy++) {
+          const id = key(cx, cy)
+          if (!cells.has(id)) cells.set(id, [])
+          cells.get(id).push(building)
+        }
+      }
+    },
+    heightAt(x, z) {
+      // y = meter naar het noorden, dus het omgekeerde van z
+      const y = -z
+      let height = 0
+      for (const building of cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) ?? []) {
+        if (
+          building.height > height &&
+          isInside(building.outline, x, y) &&
+          !building.holes.some((hole) => isInside(hole, x, y))
+        ) {
+          height = building.height
+        }
+      }
+      return height
+    },
+  }
+}
+
 export function createOsmBuildings(url, container) {
+  const heightMap = createHeightMap()
   const group = new THREE.Group()
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -110,6 +161,7 @@ export function createOsmBuildings(url, container) {
           building.rotateX(-Math.PI / 2)
           paintBuilding(building)
           geometries.push(building)
+          heightMap.add(polygon, height)
         }
       }
 
@@ -125,5 +177,6 @@ export function createOsmBuildings(url, container) {
       console.error('OpenStreetMap-gebouwen konden niet laden:', error)
     })
 
-  return group
+  // heightAt(x, z) = hoogte van het dak op die plek, of 0 op straat
+  return { group, heightAt: heightMap.heightAt }
 }

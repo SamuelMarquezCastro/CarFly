@@ -30,7 +30,8 @@ export function createCarShadow() {
       shadow.rotation.z = car.rotation.y
 
       // Hoger vliegen = grotere en lichtere schaduw
-      const height = car.position.y
+      const height = car.userData.altitude ?? car.position.y
+      shadow.position.y = car.position.y - height + 0.02
       shadow.scale.setScalar(1 + height * 0.02)
       strength.value = 0.5 * THREE.MathUtils.clamp(1 - height / 60, 0.15, 1)
     },
