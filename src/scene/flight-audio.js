@@ -61,7 +61,15 @@ export function createFlightAudio() {
     wind.connect(windFilter).connect(windGain).connect(master)
     wind.start()
 
-    engine = { engineGain, engineFilter, oscillators, windGain, windFilter }
+    // Sissend gas van de stuwraketten: dezelfde ruis, maar hoger
+    const jetFilter = context.createBiquadFilter()
+    jetFilter.type = 'highpass'
+    jetFilter.frequency.value = 1400
+    const jetGain = context.createGain()
+    jetGain.gain.value = 0
+    wind.connect(jetFilter).connect(jetGain).connect(master)
+
+    engine = { jetGain, engineGain, engineFilter, oscillators, windGain, windFilter }
   }
 
   function tone(frequency, delay, length, volume = 0.25, type = 'sine') {
@@ -83,7 +91,8 @@ export function createFlightAudio() {
     start,
 
     // speedRatio = 0 (stil) tot 1 (topsnelheid); running = false dempt de motor
-    update(speedRatio, running) {
+    // jet = kracht van de stuwraketten, 0 tot 1
+    update(speedRatio, running, jet = 0) {
       if (!engine) return
       const now = context.currentTime
       const level = running ? 1 : 0
@@ -93,6 +102,7 @@ export function createFlightAudio() {
         oscillator.frequency.setTargetAtTime((55 + speedRatio * 130) * ratio, now, 0.12)
       }
       engine.windGain.gain.setTargetAtTime(level * speedRatio ** 2 * 0.3, now, 0.2)
+      engine.jetGain.gain.setTargetAtTime(level * jet * 0.12, now, 0.06)
       engine.windFilter.frequency.setTargetAtTime(400 + speedRatio * 900, now, 0.2)
     },
 
@@ -103,6 +113,16 @@ export function createFlightAudio() {
     stop() {
       tone(523, 0, 0.3)
       tone(784, 0.12, 0.5)
+    },
+    takeoff() {
+      if (!engine) return
+      const now = context.currentTime
+      engine.jetGain.gain.setValueAtTime(0.55, now)
+      tone(48, 0, 0.9, 0.7, 'triangle')
+      tone(95, 0, 0.5, 0.3, 'triangle')
+    },
+    touchdown() {
+      tone(62, 0, 0.3, 0.5, 'triangle')
     },
     crash() {
       tone(70, 0, 0.4, 0.6, 'square')
