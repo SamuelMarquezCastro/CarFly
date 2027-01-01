@@ -18,93 +18,16 @@
   font-size: 0.75rem;
 }
 
-.flight-result {
-  position: absolute;
-  top: 1.5rem;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(26rem, calc(100% - 2rem));
-  padding: 1.2rem 1.4rem;
-  border-radius: 0.8rem;
-  background: rgb(17 19 21 / 92%);
-  color: #ffffff;
-  font-family: system-ui, sans-serif;
-  box-shadow: 0 0.8rem 2rem rgb(0 0 0 / 35%);
-}
-
-.flight-result[hidden] {
-  display: none;
-}
-
-.flight-result__label {
-  color: #ffc800;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.flight-result__score {
-  display: block;
-  margin: 0.3rem 0 0.9rem;
-  font-size: 1.8rem;
-  font-weight: 800;
-}
-
-.flight-result__stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-  gap: 0.6rem 1rem;
-  margin: 0 0 0.9rem;
-}
-
-.flight-result__stats dt {
-  color: #9aa3ad;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.flight-result__stats dd {
-  margin: 0.1rem 0 0;
-  font-weight: 700;
-}
-
-.flight-result__hint {
-  margin: 0 0 0.9rem;
-  color: #cfd4da;
-  font-size: 0.85rem;
-}
-
-.flight-result__close {
-  padding: 0.5rem 1rem;
-  border: 0;
-  border-radius: 0.4rem;
-  background: #ffc800;
-  color: #111315;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.flight-result__close:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 2px;
-}
 .controls-hint {
   position: absolute;
   left: 1.5rem;
-  bottom: 2.75rem;
+  bottom: 9.25rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1rem;
-  /* Ruimte vrijhouden voor de minimap rechts */
-  max-width: calc(100% - clamp(280px, 28vw, 380px) - 4.5rem);
-  padding: 0.6rem 1rem;
-  border-radius: 0.6rem;
-  background: rgb(17 19 21 / 80%);
+  gap: 0.4rem 1.1rem;
   color: #ffffff;
-  font-family: system-ui, sans-serif;
-  font-size: 0.8rem;
+  font-size: 0.95rem;
+  text-shadow: 0 0 6px rgb(0 0 0 / 80%);
   transition: opacity 0.4s ease;
   pointer-events: none;
 }
@@ -113,46 +36,25 @@
   opacity: 0;
 }
 
-.controls-hint kbd {
-  display: inline-block;
-  min-width: 1.4em;
-  margin-right: 0.2rem;
-  padding: 0.1rem 0.35rem;
-  border: 1px solid rgb(255 255 255 / 35%);
-  border-radius: 0.25rem;
-  font-family: inherit;
-  font-weight: 700;
-  text-align: center;
-}
-
-.ring-counter {
-  position: absolute;
-  left: 50%;
-  bottom: 7rem;
-  transform: translateX(-50%);
-  padding: 0.35rem 0.9rem;
-  border-radius: 999px;
-  background: rgb(17 19 21 / 80%);
-  color: #ffc800;
-  font-family: system-ui, sans-serif;
-  font-size: 0.85rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  pointer-events: none;
-}
-
-.ring-counter[hidden] {
-  display: none;
-}
-
 .controls-hint[hidden] {
   display: none;
 }
 
-/* Op een gsm is er geen toetsenbord, dus ook geen toetsenuitleg */
-@media (max-width: 640px) {
+.controls-hint kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 0.2rem;
+  padding: 0.1rem 0.35rem;
+  background: #ffffff;
+  color: #000000;
+  font-family: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: none;
+}
+
+/* Op een gsm of tablet stuur je met knoppen op het scherm */
+@media (pointer: coarse), (max-width: 640px) {
   .controls-hint {
     display: none;
   }

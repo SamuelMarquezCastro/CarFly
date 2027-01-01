@@ -6,6 +6,8 @@ const props = defineProps({
   initialLocationId: { type: String, default: null },
   // true zolang de 3D-stad op de startplek nog laadt
   loading: { type: Boolean, default: false },
+  // true = meteen het menu tonen, zonder titelscherm (na een vlucht)
+  skipTitle: { type: Boolean, default: false },
 })
 
 // preview = andere startplek, focus-row = andere rij (de camera volgt), start = opstijgen
@@ -123,7 +125,10 @@ function onKeydown(event) {
   }
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  if (props.skipTitle) openSetup()
+})
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
@@ -218,17 +223,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </template>
 
 <style scoped>
-@font-face {
-  font-family: 'Archivo';
-  src: url('../assets/fonts/archivo.woff2') format('woff2');
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-display: block;
-}
-
 /* Kleuren en vormen van taxibaanborden: zwart op geel = hier ben je, geel op zwart = keuze */
 .start {
-  --sign-yellow: #ffc800;
   --edge: clamp(1.25rem, 4vw, 4rem);
 
   position: absolute;
@@ -236,7 +232,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   z-index: 10;
   overflow: hidden auto;
   color: #fff;
-  font-family: 'Archivo', system-ui, sans-serif;
 }
 
 .start--title {

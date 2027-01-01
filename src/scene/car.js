@@ -85,7 +85,8 @@ export function createCar() {
   car.userData.animate = (delta) => {
     elapsed += delta
     const speed = car.userData.speed ?? 0
-    const flying = car.position.y > 1
+    // Hoogte boven de grond of het dak onder de auto
+    const flying = (car.userData.altitude ?? car.position.y) > 1
 
     // Wielen vloeiend plat klappen in de lucht, terug uitklappen op de grond
     fold = THREE.MathUtils.damp(fold, flying ? 1 : 0, 4, delta)

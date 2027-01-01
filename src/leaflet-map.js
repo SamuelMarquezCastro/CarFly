@@ -19,7 +19,11 @@ export function createLeafletMap(
   container,
   { onDestinationSelect, onFollowChange },
 ) {
-  const map = L.map(container, { attributionControl: false }).setView(MECHELEN, 13)
+  const map = L.map(container, {
+    attributionControl: false,
+    // Pijltjes zijn om te vliegen, niet om de kaart te schuiven
+    keyboard: false,
+  }).setView(MECHELEN, 15)
 
   L.control.attribution({ position: 'topright' }).addTo(map)
   L.tileLayer(OPENSTREETMAP_TILES, {

@@ -27,7 +27,7 @@ export function createSpawner({ car, photoTiles, geo }) {
   function placeOnGround(x, z, y) {
     car.position.set(x, y, z)
     car.rotation.set(0, 0, 0)
-    car.userData.spawnPosition = car.position.clone()
+    car.userData.altitude = 0
     car.userData.frozen = false
     waiting = false
   }

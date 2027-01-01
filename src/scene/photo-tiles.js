@@ -143,6 +143,16 @@ export function createPhotoTiles({ token, camera, renderer, container }) {
       return hits.length > 0 ? hits[0].point.y : null
     },
 
+    // Eerste punt van de stad dat een straal raakt (voor botsingen en de vloer)
+    raycast(origin, direction, distance) {
+      if (!isPlaced()) return null
+      raycaster.set(origin, direction)
+      raycaster.far = distance
+      const hit = raycaster.intersectObject(tiles.group, true)[0] ?? null
+      raycaster.far = Infinity
+      return hit
+    },
+
     update(delta) {
       camera.updateMatrixWorld()
       tiles.update()

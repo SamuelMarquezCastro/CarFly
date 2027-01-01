@@ -10,9 +10,9 @@ npm install
 
 De minimap gebruikt Leaflet om OpenStreetMap-kaarttegels te tonen. Hiervoor is geen Google Maps API-key of betaalaccount nodig. De publieke OSM-tegelserver heeft wel gebruiksregels en geen onbeperkte capaciteit of SLA; laad tegels alleen tijdens normaal kaartgebruik en sla ze niet vooraf massaal op. Zie het [OSM Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/).
 
-De kaart toont de verplichte aanklikbare bronvermelding **© OpenStreetMap contributors**. Klik op de minimap om één bestemming te plaatsen. De coördinaten verschijnen in de kaart-overlay en worden in `localStorage` bewaard, zodat ze na een refresh terugkomen. Klik op **Verwijderen** om de bestemming en de opslag te wissen.
+De kaart toont de verplichte aanklikbare bronvermelding **© OpenStreetMap contributors**. Klik tijdens de vlucht op de minimap om zelf een bestemming te kiezen; die vervangt de laatste stop van je opdracht.
 
-De Flight HUD toont de horizontale afstand tot de bestemming. Onder 1 km wordt de afstand in meters getoond; vanaf 1 km in kilometers met één decimaal. Zonder bestemming staat er **Kies een bestemming**.
+De Flight HUD toont je opdracht, de richting en afstand tot de volgende stop, de tijd, je ringen, je snelheid en je hoogte. Onder 1 km staat de afstand in meters, daarboven in kilometers.
 
 De minimap toont ook de positie en horizontale bewegingsrichting van de 3D-auto, bijgewerkt per animatieframe voor vloeiende beweging. De pijl volgt de afgelegde richting en blijft staan als de auto stopt. Sleep de kaart om automatisch volgen te pauzeren; klik op **Volg auto** om weer te centreren zonder het zoomniveau te wijzigen.
 
@@ -34,10 +34,22 @@ Open daarna de link in de terminal (meestal http://localhost:5173).
 | `D` / `→` | Naar rechts draaien |
 | `Space` | Stijgen |
 | `Shift` | Dalen |
-| `R` | Terug naar de startplek |
+| `R` | Opdracht opnieuw beginnen |
 | `H` | Uitleg over de besturing tonen of verbergen |
+| `M` | Geluid aan of uit |
+| `Esc` | Terug naar het menu |
+
+Op een gsm of tablet stuur je met de knop links en stijg of daal je met de knoppen rechts.
 
 Onderaan het scherm staat een korte uitleg die verdwijnt zodra je begint te vliegen. Bij hoge snelheid wordt de kijkhoek van de camera breder.
+
+## Opdrachten en score
+
+- **Pakket leveren:** breng het pakket naar de aangeduide plek.
+- **Vriend ophalen:** land eerst bij je vriend en breng hem daarna naar zijn bestemming.
+- **Vrije vlucht:** vlieg rond en kies zelf een bestemming op de kaart.
+
+Je landt door in de lichtcirkel bijna stil te staan, op de grond of op een dak. Je score telt op uit tijd (maximaal 5000), precisie (maximaal 3000) en 500 per ring. Een harde botsing kost 250 punten.
 
 ## Fotorealistische 3D-stad
 
@@ -61,6 +73,7 @@ Zonder extra instellingen toont CarFly eigen 3D-blokken uit OpenStreetMap-gebouw
 - Kaart en gebouwen: © OpenStreetMap contributors
 - Fotorealistische 3D-stad: Google Photorealistic 3D Tiles via Cesium ion
 - Lucht (HDRI): [Poly Haven](https://polyhaven.com/), CC0
+- Lettertype: [Archivo](https://github.com/Omnibus-Type/Archivo), SIL Open Font License
 
 ## Werkwijze
 
