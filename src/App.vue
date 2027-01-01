@@ -30,6 +30,7 @@ const result = shallowRef(null)
 const previousBest = ref(0)
 const notice = shallowRef(null)
 const muted = ref(false)
+const showFps = ref(false)
 
 // De stop waar je nu naartoe vliegt; dit is ook de marker op de minimap
 const destination = computed(() => telemetry.value?.stop ?? null)
@@ -134,6 +135,7 @@ function handleKeydown(event) {
   if (screen.value !== 'flying' || event.repeat) return
   if (event.code === 'Escape') openMenu()
   if (event.code === 'KeyM') toggleSound()
+  if (event.code === 'KeyF') showFps.value = !showFps.value
 }
 
 // --- Na de landing ---
@@ -212,6 +214,7 @@ onBeforeUnmount(() => {
       :telemetry="telemetry"
       :notice="notice"
       :muted="muted"
+      :show-fps="showFps"
       @menu="openMenu"
       @toggle-sound="toggleSound"
     />

@@ -15,11 +15,13 @@ const SHOTS = {
   result: { angle: 2.3, radius: 9.5, height: 1.8, lookY: 0.9, fov: 40, shiftX: 0.21, shiftY: 0.05 },
   launch: { angle: 2.55, radius: 7.8, height: 0.7, lookY: 0.7, fov: 36, shiftX: 0.21, shiftY: 0.05 },
 }
-// Zelfde plek als de gewone volgcamera in create-scene.js
-const FOLLOW = { angle: 0, radius: 12, height: 5, lookY: 1, fov: 60, shiftX: 0, shiftY: 0 }
+// Volgcamera (ook gebruikt in create-scene.js): laag achter de auto op straat, hoger in de lucht
+export const FOLLOW_GROUND = { radius: 8.5, height: 2.7, lookY: 1.1 }
+export const FOLLOW_AIR = { radius: 12, height: 5, lookY: 1 }
+const FOLLOW = { angle: 0, ...FOLLOW_GROUND, fov: 60, shiftX: 0, shiftY: 0 }
 
 // Donkerder beeld in het menu, normaal licht tijdens de vlucht
-const MENU_EXPOSURE = 0.5
+const MENU_EXPOSURE = 0.6
 const FLIGHT_EXPOSURE = 1
 const LAUNCH_SECONDS = 2.4
 

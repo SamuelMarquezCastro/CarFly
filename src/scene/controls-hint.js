@@ -16,6 +16,7 @@ export function createControlsHint(container) {
     <span><kbd>A</kbd><kbd>D</kbd> draaien</span>
     <span><kbd>Space</kbd> stijgen</span>
     <span><kbd>Shift</kbd> dalen</span>
+    <span><kbd>Q</kbd><kbd>E</kbd> rol</span>
     <span><kbd>R</kbd> opnieuw</span>
     <span><kbd>H</kbd> uitleg</span>
   `

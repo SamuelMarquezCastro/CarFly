@@ -32,11 +32,13 @@ Open daarna de link in de terminal (meestal http://localhost:5173).
 | `S` / `↓` | Afremmen en achteruit |
 | `A` / `←` | Naar links draaien |
 | `D` / `→` | Naar rechts draaien |
-| `Space` | Stijgen |
+| `Space` | Opstijgen (even inhouden op de grond) en stijgen |
 | `Shift` | Dalen |
+| `Q` / `E` | Rol naar links of rechts (in de lucht) |
 | `R` | Opdracht opnieuw beginnen |
 | `H` | Uitleg over de besturing tonen of verbergen |
 | `M` | Geluid aan of uit |
+| `F` | Beelden per seconde (FPS) tonen |
 | `Esc` | Terug naar het menu |
 
 Op een gsm of tablet stuur je met de knop links en stijg of daal je met de knoppen rechts.
@@ -49,7 +51,7 @@ Onderaan het scherm staat een korte uitleg die verdwijnt zodra je begint te vlie
 - **Vriend ophalen:** land eerst bij je vriend en breng hem daarna naar zijn bestemming.
 - **Vrije vlucht:** vlieg rond en kies zelf een bestemming op de kaart.
 
-Je landt door in de lichtcirkel bijna stil te staan, op de grond of op een dak. Je score telt op uit tijd (maximaal 5000), precisie (maximaal 3000) en 500 per ring. Een harde botsing kost 250 punten.
+Je vertrekt op straat en landt door bijna stil te staan op het ronde platform bij je bestemming. Je score telt op uit tijd (maximaal 5000), precisie (maximaal 3000) en 500 per ring. Een harde botsing kost 250 punten.
 
 ## Fotorealistische 3D-stad
 

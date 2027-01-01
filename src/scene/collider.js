@@ -9,7 +9,7 @@ const STEP_HEIGHT = 2.5
 // De straal vooruit vertrekt op deze hoogte van de auto
 const BUMPER_HEIGHT = 1.2
 
-export function createCollider({ photoTiles, buildings }) {
+export function createCollider({ photoTiles, buildings, platforms }) {
   const origin = new THREE.Vector3()
   const direction = new THREE.Vector3()
   const down = new THREE.Vector3(0, -1, 0)
@@ -17,6 +17,9 @@ export function createCollider({ photoTiles, buildings }) {
   return {
     // Hoogte van de grond of het dak net onder de auto. null = (nog) niet gekend.
     floorAt(x, y, z) {
+      // Op een CARFLY-platform is het dek de vloer
+      const deck = platforms.deckAt(x, z)
+      if (deck !== null && deck <= y + STEP_HEIGHT) return deck
       if (photoTiles) {
         origin.set(x, y + STEP_HEIGHT, z)
         return photoTiles.raycast(origin, down, 3000)?.point.y ?? null
@@ -44,8 +47,38 @@ export function createCollider({ photoTiles, buildings }) {
       return distance
     },
 
+    // Richting (draaiing van de auto) waarin je het verst kan rijden
+    findOpenDirection({ x, y, z }) {
+      let best = { rotation: 0, distance: 0 }
+      for (let i = 0; i < 16; i++) {
+        const rotation = (i / 16) * Math.PI * 2
+        const distance = this.freeDistance(
+          x,
+          y + BUMPER_HEIGHT,
+          z,
+          -Math.sin(rotation),
+          -Math.cos(rotation),
+          120,
+        )
+        if (distance > best.distance) best = { rotation, distance }
+      }
+      return best.rotation
+    },
+
     // true als er binnen "distance" meter een muur staat in richting (dirX, dirZ)
     hitsWall(position, dirX, dirZ, distance) {
+      for (let step = 1; step < distance + 1; step++) {
+        const reach = Math.min(step, distance)
+        if (
+          platforms.blocks(
+            position.x + dirX * reach,
+            position.y,
+            position.z + dirZ * reach,
+          )
+        ) {
+          return true
+        }
+      }
       if (photoTiles) {
         origin.set(position.x, position.y + BUMPER_HEIGHT, position.z)
         direction.set(dirX, 0, dirZ)
