@@ -3,7 +3,9 @@ import { TilesRenderer } from '3d-tiles-renderer'
 import { CesiumIonAuthPlugin } from '3d-tiles-renderer/core/plugins'
 import {
   GLTFExtensionsPlugin,
+  LoadRegionPlugin,
   ReorientationPlugin,
+  SphereRegion,
   TileCompressionPlugin,
   TilesFadePlugin,
 } from '3d-tiles-renderer/plugins'
@@ -24,6 +26,8 @@ export function createPhotoTiles({ token, camera, renderer, container }) {
       apiToken: token,
       assetId: GOOGLE_TILES_ASSET_ID,
       autoRefreshToken: true,
+      // We kiezen het detail zelf (zie quality.js)
+      useRecommendedSettings: false,
     }),
   )
 
@@ -48,6 +52,68 @@ export function createPhotoTiles({ token, camera, renderer, container }) {
   tiles.registerPlugin(reorientation)
   // Hoogte van de grond op de huidige oorsprong (verandert bij een nieuwe startplek)
   let originHeight = GROUND_HEIGHT
+
+  // Meer geheugen voor de stad: is dit vol, dan laden er geen scherpere stukken meer bij
+  const isMobile = window.matchMedia('(pointer: coarse)').matches
+  const GIGABYTE = 2 ** 30
+  tiles.lruCache.minBytesSize = (isMobile ? 0.25 : 0.9) * GIGABYTE
+  tiles.lruCache.maxBytesSize = (isMobile ? 0.35 : 1.2) * GIGABYTE
+
+  // Normaal laadt de stad enkel waar je naartoe kijkt: draai je om, dan is alles plat.
+  // Deze zone houdt de gebouwen rondom de auto altijd geladen, ook achter je.
+  const zoneDetail = isMobile ? 10 : 5
+  const zone = new SphereRegion({
+    errorTarget: zoneDetail,
+    sphere: new THREE.Sphere(new THREE.Vector3(), isMobile ? 250 : 550),
+  })
+  const zonePlugin = new LoadRegionPlugin()
+  tiles.registerPlugin(zonePlugin)
+  const zoneCenter = new THREE.Vector3()
+  const toTiles = new THREE.Matrix4()
+
+  function moveZone() {
+    // Pas als de stad op haar plaats staat; anders zoeken we midden in de aardbol
+    if (!isPlaced()) return
+    toTiles.copy(tiles.group.matrixWorld).invert()
+    zone.sphere.center.copy(zoneCenter).applyMatrix4(toTiles)
+    if (!zonePlugin.hasRegion(zone)) zonePlugin.addRegion(zone)
+  }
+
+  // Gewenst detail (lager = scherper), en hoeveel we toegeven als het geheugen vol zit
+  let wantedError = 16
+  let relief = 0
+  let healthTimer = 0
+  let retryTimer = 0
+
+  // Zit het geheugen vol, dan weigert de bibliotheek nieuwe stukken en blijven gebouwen
+  // plat. Dan vragen we overal iets minder detail, zodat alles wel geladen raakt.
+  function keepHealthy(delta) {
+    healthTimer -= delta
+    retryTimer -= delta
+    if (healthTimer <= 0) {
+      healthTimer = 1
+      const { cachedBytes, maxBytesSize } = tiles.lruCache
+      if (tiles.stats.refused > 0 || tiles.lruCache.isFull()) {
+        relief = Math.min(24, relief + 3)
+      } else if (relief > 0 && cachedBytes < maxBytesSize * 0.6) {
+        relief -= 1
+      }
+      tiles.errorTarget = wantedError + relief
+      zone.errorTarget = zoneDetail + relief / 2
+    }
+    // Mislukte downloads om de 10 seconden opnieuw proberen
+    if (retryTimer <= 0) {
+      retryTimer = 10
+      if (tiles.stats.failed > 0) tiles.resetFailedTiles()
+    }
+  }
+
+  // Scherpere gevels en straten als je er schuin naar kijkt
+  tiles.addEventListener('load-model', ({ scene }) => {
+    scene.traverse((part) => {
+      if (part.material?.map) part.material.map.anisotropy = isMobile ? 4 : 12
+    })
+  })
 
   tiles.setCamera(camera)
   tiles.setResolutionFromRenderer(camera, renderer)
@@ -125,6 +191,29 @@ export function createPhotoTiles({ token, camera, renderer, container }) {
       }
     },
 
+    // Lager = meer detail, maar zwaarder
+    setDetail(errorTarget) {
+      wantedError = errorTarget
+      tiles.errorTarget = wantedError + relief
+    },
+
+    // Midden van de laadzone: waar de auto is, of straks zal zijn
+    setFocus(x, z) {
+      zoneCenter.set(x, 0, z)
+    },
+
+    // Voor de technische info in de HUD (toets F)
+    getStatus() {
+      const { stats, lruCache } = tiles
+      return {
+        progress: Math.round(tiles.loadProgress * 100),
+        megabytes: Math.round(lruCache.cachedBytes / 2 ** 20),
+        detail: Math.round(tiles.errorTarget),
+        refused: stats.refused,
+        failed: stats.failed,
+      }
+    },
+
     // Huidige grondhoogte van de oorsprong, om ze later bij te stellen
     getOriginHeight() {
       return originHeight
@@ -155,6 +244,9 @@ export function createPhotoTiles({ token, camera, renderer, container }) {
 
     update(delta) {
       camera.updateMatrixWorld()
+      tiles.setResolutionFromRenderer(camera, renderer)
+      moveZone()
+      keepHealthy(delta)
       tiles.update()
 
       attributionTimer -= delta
