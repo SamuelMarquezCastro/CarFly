@@ -1,44 +1,44 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import FlightHud from './components/FlightHud.vue'
 import MiniMap from './components/MiniMap.vue'
-import DestinationPanel from './components/DestinationPanel.vue'
 import FlightResult from './components/FlightResult.vue'
 import StartScreen from './components/StartScreen.vue'
+import TouchControls from './components/TouchControls.vue'
 import { DEFAULT_START, START_LOCATIONS, findStartLocation } from './start-locations.js'
+import { planMission, withCustomDestination } from './missions.js'
 import { createScene } from './scene/create-scene.js'
-import {
-  clearDestination,
-  setDestination,
-  subscribeToDestination,
-} from './destination-state.js'
 
 const sceneCanvas = ref(null)
-// false = startscherm open, true = aan het vliegen
-const started = ref(false)
+// menu = startscherm, flying = aan het vliegen, landed = resultaat in beeld
+const screen = ref('menu')
+// Het titelscherm tonen we enkel de eerste keer
+const skipTitle = ref(false)
 // true zolang de 3D-stad op de startplek nog laadt
 const cityLoading = ref(false)
 // Zelfde startplek als de 3D-scène: ?start=... uit de URL, of de Grote Markt
-const initialLocation =
+const startLocation = ref(
   findStartLocation(new URLSearchParams(window.location.search).get('start')) ??
-  DEFAULT_START
-const destination = ref(null)
-const destinationError = ref('')
-const distance = ref('Kies een bestemming')
-const carState = ref({ position: null, heading: 0 })
+    DEFAULT_START,
+)
+const pilot = ref('')
+const flightType = ref('package')
+
+const telemetry = shallowRef(null)
+const carState = shallowRef({ position: null, heading: 0 })
+const result = shallowRef(null)
+const previousBest = ref(0)
+const notice = shallowRef(null)
+const muted = ref(false)
+
+// De stop waar je nu naartoe vliegt; dit is ook de marker op de minimap
+const destination = computed(() => telemetry.value?.stop ?? null)
 
 let sceneController = null
-let unsubscribeDestination = null
 let animationFrameId = null
-let lastDistanceUpdate = 0
-
-function formatDistance(distanceInMeters) {
-  if (distanceInMeters < 1000) {
-    return `${Math.round(distanceInMeters)} m`
-  }
-
-  return `${(distanceInMeters / 1000).toFixed(1).replace('.', ',')} km`
-}
+let lastHudUpdate = 0
+let noticeTimer = null
+let noticeId = 0
 
 function headingFromLatLng(from, to) {
   const deltaNorth = to.lat - from.lat
@@ -46,48 +46,34 @@ function headingFromLatLng(from, to) {
   return (Math.atan2(deltaEast, deltaNorth) * 180) / Math.PI
 }
 
-function updateDestinationDistance() {
-  if (!destination.value || !sceneController) {
-    distance.value = 'Kies een bestemming'
-    return
-  }
-
-  const destinationWorld = sceneController.geo.latLngToWorld(
-    destination.value.lat,
-    destination.value.lng,
-  )
-  const distanceInMeters = Math.hypot(
-    sceneController.car.position.x - destinationWorld.x,
-    sceneController.car.position.z - destinationWorld.z,
-  )
-  distance.value = formatDistance(distanceInMeters)
+function carPosition() {
+  const { x, z } = sceneController.car.position
+  return sceneController.geo.worldToLatLng(x, z)
 }
 
-function showDestinationError(error) {
-  const message = error instanceof Error ? error.message : String(error)
-  console.error('Bestemming kon niet worden bijgewerkt:', error)
-  destinationError.value = `Bestemming niet opgeslagen: ${message}`
-}
-
-function handleDestinationSelect(nextDestination) {
-  destinationError.value = ''
-
+function readBest(type) {
   try {
-    setDestination(nextDestination)
-  } catch (error) {
-    showDestinationError(error)
+    return Number(localStorage.getItem(`carfly.best.${type}`)) || 0
+  } catch {
+    return 0
   }
 }
 
-function handleDestinationClear() {
-  destinationError.value = ''
-
+function saveBest(type, score) {
   try {
-    clearDestination()
-  } catch (error) {
-    showDestinationError(error)
+    localStorage.setItem(`carfly.best.${type}`, String(score))
+  } catch {
+    // Opslag geblokkeerd: dan onthouden we het record niet
   }
 }
+
+function fly(mission) {
+  result.value = null
+  screen.value = 'flying'
+  sceneController.startMission(mission)
+}
+
+// --- Startscherm ---
 
 // Andere startplek gekozen in het menu: de stad erachter verandert mee
 function handleStartPreview(location) {
@@ -99,93 +85,166 @@ function handleMenuRow(row) {
   sceneController?.setMenuShot(row)
 }
 
-function handleStart({ location }) {
-  // Een bewaarde bestemming aan de andere kant van de wereld kan je niet bereiken
-  // (1 graad is ongeveer 100 km)
-  if (
-    destination.value &&
-    Math.abs(destination.value.lat - location.lat) +
-      Math.abs(destination.value.lng - location.lng) >
-      1
-  ) {
-    handleDestinationClear()
-  }
-
-  started.value = true
-  sceneController?.setMenuOpen(false)
+function handleStart(choice) {
+  pilot.value = choice.pilot
+  flightType.value = choice.flightType
+  startLocation.value = choice.location
+  fly(planMission(choice.flightType, carPosition()))
 }
 
-function updateCarOnMap(timestamp) {
-  if (sceneController) {
-    const { x, z } = sceneController.car.position
-    const position = sceneController.geo.worldToLatLng(x, z)
-    const noseX = x - Math.sin(sceneController.car.rotation.y) * 10
-    const noseZ = z - Math.cos(sceneController.car.rotation.y) * 10
-    const nose = sceneController.geo.worldToLatLng(noseX, noseZ)
-    const heading = headingFromLatLng(position, nose)
+function openMenu() {
+  result.value = null
+  skipTitle.value = true
+  screen.value = 'menu'
+  sceneController.openMenu(startLocation.value)
+}
 
-    carState.value = { position, heading }
+// --- Tijdens de vlucht ---
+
+// Klik op de minimap: zelf een bestemming kiezen
+function handleDestinationSelect(latLng) {
+  const { mission, stopIndex } = sceneController.getTelemetry()
+  if (screen.value !== 'flying' || !mission) return
+  sceneController.startMission(withCustomDestination(mission, stopIndex, latLng))
+}
+
+function toggleSound() {
+  muted.value = !muted.value
+  sceneController.setMuted(muted.value)
+}
+
+function handleTouchInput(values) {
+  sceneController?.setTouchInput(values)
+}
+
+function handleNotice(event) {
+  notice.value = { id: ++noticeId, ...event.detail }
+  window.clearTimeout(noticeTimer)
+  noticeTimer = window.setTimeout(() => {
+    notice.value = null
+  }, 2200)
+}
+
+// Na een klik op een knop van de HUD moeten de vliegtoetsen meteen weer werken
+function releaseFocus(event) {
+  if (screen.value === 'flying') event.target.closest('button')?.blur()
+}
+
+function handleKeydown(event) {
+  if (screen.value !== 'flying' || event.repeat) return
+  if (event.code === 'Escape') openMenu()
+  if (event.code === 'KeyM') toggleSound()
+}
+
+// --- Na de landing ---
+
+function handleFlightFinished(event) {
+  const finished = {
+    ...event.detail,
+    pilot: pilot.value,
+    start: startLocation.value.name,
+  }
+  previousBest.value = readBest(finished.type)
+  if (finished.score > previousBest.value) saveBest(finished.type, finished.score)
+  // Hier komt later: POST /api/flights
+  result.value = finished
+  notice.value = null
+  screen.value = 'landed'
+}
+
+function handleNext() {
+  // Niet meteen terug naar de plek waar je net bent
+  fly(planMission(flightType.value, carPosition(), [result.value.destination.name]))
+}
+
+function handleAgain() {
+  result.value = null
+  screen.value = 'flying'
+  sceneController.restartMission()
+}
+
+// --- Elk frame: gegevens uit de 3D-scène naar de schermen ---
+
+function updateInterface(timestamp) {
+  const position = carPosition()
+  const { x, z } = sceneController.car.position
+  const angle = sceneController.car.rotation.y
+  const nose = sceneController.geo.worldToLatLng(
+    x - Math.sin(angle) * 10,
+    z - Math.cos(angle) * 10,
+  )
+  carState.value = { position, heading: headingFromLatLng(position, nose) }
+
+  // 15 keer per seconde is genoeg voor cijfers, en lichter dan elk frame
+  if (timestamp - lastHudUpdate >= 66) {
+    lastHudUpdate = timestamp
     cityLoading.value = sceneController.isLoading()
-
-    if (timestamp - lastDistanceUpdate >= 200) {
-      updateDestinationDistance()
-      lastDistanceUpdate = timestamp
-    }
+    telemetry.value = sceneController.getTelemetry()
   }
 
-  animationFrameId = window.requestAnimationFrame(updateCarOnMap)
+  animationFrameId = window.requestAnimationFrame(updateInterface)
 }
 
 onMounted(() => {
   sceneController = createScene(sceneCanvas.value)
-
-  unsubscribeDestination = subscribeToDestination((nextDestination) => {
-    destination.value = nextDestination
-    sceneController.setDestination(nextDestination)
-    updateDestinationDistance()
-  })
-
-  animationFrameId = window.requestAnimationFrame(updateCarOnMap)
+  muted.value = sceneController.isMuted()
+  window.addEventListener('carfly:notice', handleNotice)
+  window.addEventListener('carfly:flight-finished', handleFlightFinished)
+  window.addEventListener('keydown', handleKeydown)
+  animationFrameId = window.requestAnimationFrame(updateInterface)
 })
 
 onBeforeUnmount(() => {
-  unsubscribeDestination?.()
-  if (animationFrameId !== null) {
-    window.cancelAnimationFrame(animationFrameId)
-  }
+  window.removeEventListener('carfly:notice', handleNotice)
+  window.removeEventListener('carfly:flight-finished', handleFlightFinished)
+  window.removeEventListener('keydown', handleKeydown)
+  window.clearTimeout(noticeTimer)
+  window.cancelAnimationFrame(animationFrameId)
 })
 </script>
 
 <template>
-  <main id="app">
+  <main id="app" @click="releaseFocus">
     <canvas id="scene" ref="sceneCanvas" aria-hidden="true"></canvas>
+
+    <FlightHud
+      v-if="screen === 'flying' && telemetry"
+      :telemetry="telemetry"
+      :notice="notice"
+      :muted="muted"
+      @menu="openMenu"
+      @toggle-sound="toggleSound"
+    />
+    <TouchControls v-if="screen === 'flying'" @input="handleTouchInput" />
 
     <section
       id="map-widget"
       aria-label="Minimap"
-      :style="{ visibility: started ? 'visible' : 'hidden' }"
+      :style="{ visibility: screen === 'flying' ? 'visible' : 'hidden' }"
     >
-      <FlightHud :distance="distance" />
       <MiniMap
         :destination="destination"
         :car-state="carState"
         @destination-select="handleDestinationSelect"
       />
-      <DestinationPanel
-        :destination="destination"
-        :error-message="destinationError"
-        @clear="handleDestinationClear"
-      />
     </section>
 
-    <FlightResult :destination="destination" />
+    <FlightResult
+      v-if="screen === 'landed' && result"
+      :result="result"
+      :previous-best="previousBest"
+      @next="handleNext"
+      @again="handleAgain"
+      @menu="openMenu"
+    />
 
     <Transition name="start-fade">
       <StartScreen
-        v-if="!started"
+        v-if="screen === 'menu'"
         :locations="START_LOCATIONS"
-        :initial-location-id="initialLocation.id"
+        :initial-location-id="startLocation.id"
         :loading="cityLoading"
+        :skip-title="skipTitle"
         @focus-row="handleMenuRow"
         @preview="handleStartPreview"
         @start="handleStart"
