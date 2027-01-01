@@ -7,6 +7,7 @@ const props = defineProps({
   // Korte melding: { id, text, tone } of null
   notice: { type: Object, default: null },
   muted: { type: Boolean, default: false },
+  showFps: { type: Boolean, default: false },
 })
 
 defineEmits(['menu', 'toggle-sound'])
@@ -81,6 +82,20 @@ const time = computed(() => {
       <span v-if="notice" :key="notice.id" :class="`hud__message hud__message--${notice.tone}`">
         {{ notice.text }}
       </span>
+    </p>
+
+    <p v-if="telemetry.grounded && telemetry.durationSec < 12" class="hud__tip">
+      <span class="hud__tip-keys">Geef gas met <kbd>W</kbd> en hou <kbd>Space</kbd> in om op te stijgen</span>
+      <span class="hud__tip-touch">Hou de pijl omhoog in om op te stijgen</span>
+    </p>
+
+    <p v-if="showFps" class="hud__fps">
+      {{ telemetry.fps }} FPS
+      <template v-if="telemetry.city">
+        <br />Stad {{ telemetry.city.progress }}% ({{ telemetry.city.megabytes }} MB)
+        <br />Detail {{ telemetry.city.detail }}, geweigerd {{ telemetry.city.refused }},
+        mislukt {{ telemetry.city.failed }}
+      </template>
     </p>
 
     <dl class="hud__gauges">
@@ -238,6 +253,40 @@ const time = computed(() => {
   }
 }
 
+.hud__tip {
+  position: absolute;
+  top: 31%;
+  right: 1rem;
+  left: 1rem;
+  font-size: 1.25rem;
+  font-weight: 650;
+  text-align: center;
+  text-shadow: 0 0 8px rgb(0 0 0 / 85%);
+}
+
+.hud__tip kbd {
+  padding: 0.05rem 0.5rem;
+  background: var(--sign-yellow);
+  color: #000;
+  font: inherit;
+  font-weight: 800;
+  text-shadow: none;
+}
+
+.hud__tip-touch {
+  display: none;
+}
+
+.hud__fps {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  padding: 0.3rem 0.8rem;
+  background: #000;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .hud__gauges {
   position: absolute;
   bottom: 2.6rem;
@@ -310,6 +359,18 @@ const time = computed(() => {
   .hud__buttons button {
     padding: 0 0.8rem;
     font-size: 0.9rem;
+  }
+
+  .hud__tip {
+    font-size: 1rem;
+  }
+
+  .hud__tip-keys {
+    display: none;
+  }
+
+  .hud__tip-touch {
+    display: inline;
   }
 
   .hud__message {

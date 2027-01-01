@@ -10,6 +10,9 @@ export function createSky(scene) {
       // Zegt tegen Three.js dat het een 360°-panorama is
       texture.mapping = THREE.EquirectangularReflectionMapping
       scene.background = texture
+      // De lucht weerspiegelt ook in de lak en het glas van de auto
+      scene.environment = texture
+      scene.environmentIntensity = 0.75
       // Iets donkerder, zodat de lucht niet uitgebleekt is
       scene.backgroundIntensity = 0.9
       console.log('Lucht geladen')

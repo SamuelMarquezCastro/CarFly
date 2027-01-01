@@ -9,12 +9,15 @@ import { createPhotoTiles } from './photo-tiles.js'
 import { createSky } from './sky.js'
 import { createBeacon } from './beacon.js'
 import { createMissionRunner, CRASH_PENALTY, RING_BONUS } from './mission-runner.js'
+import { createPlatforms } from './platforms.js'
+import { createThrusterFx } from './thruster-fx.js'
+import { createQuality } from './quality.js'
 import { createCollider } from './collider.js'
 import { createCargo } from './cargo.js'
 import { createFlightAudio } from './flight-audio.js'
 import { createRings } from './rings.js'
 import { createBloom } from './bloom.js'
-import { createMenuCamera } from './menu-camera.js'
+import { createMenuCamera, FOLLOW_AIR, FOLLOW_GROUND } from './menu-camera.js'
 import { createSpawner } from './spawn.js'
 import { DEFAULT_START, findStartLocation } from '../start-locations.js'
 import { worldToLatLng, latLngToWorld } from '../geo.js'
@@ -51,13 +54,14 @@ export function createScene(canvas) {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.setSize(window.innerWidth, window.innerHeight)
-  // Tone mapping zet het heldere HDR-licht om naar kleuren die een scherm kan tonen
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  // Tone mapping zet het heldere HDR-licht om naar kleuren die een scherm kan tonen.
+  // Neutral laat de foto's van de stad zoals ze zijn; ACES maakte ze donker en blauw.
+  renderer.toneMapping = THREE.NeutralToneMapping
   renderer.toneMappingExposure = 1
 
   createSky(scene)
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8e9399, 1.5))
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8e9399, 0.9))
 
   const sun = new THREE.DirectionalLight(0xffffff, 2)
   sun.position.set(30, 50, 20)
@@ -83,9 +87,6 @@ export function createScene(canvas) {
       container: canvas.parentElement,
     })
     scene.add(photoTiles.group)
-
-    // De nepschaduw ligt op y = 0 en klopt niet met echte gebouwen
-    carShadow.shadow.visible = false
   } else {
     // Grijze grond als straten; groot genoeg zodat je niet van de rand kan vliegen
     const ground = new THREE.Mesh(
@@ -113,7 +114,14 @@ export function createScene(canvas) {
     },
   }
 
-  const collider = createCollider({ photoTiles, buildings })
+  const cityTopAt = (x, z) =>
+    photoTiles ? photoTiles.groundHeightAt(x, z) : buildings.heightAt(x, z)
+  const platforms = createPlatforms(cityTopAt)
+  scene.add(platforms.group)
+  const collider = createCollider({ photoTiles, buildings, platforms })
+  const thrusterFx = createThrusterFx(car)
+  scene.add(thrusterFx.group)
+  const quality = createQuality({ renderer, photoTiles })
   const beacon = createBeacon()
   scene.add(beacon.group)
   const rings = createRings(collider)
@@ -152,6 +160,18 @@ export function createScene(canvas) {
       runner.addCrash()
       notify(`Botsing −${CRASH_PENALTY}`, 'bad')
     },
+    onTakeoff() {
+      thrusterFx.takeoff()
+      audio.takeoff()
+    },
+    onTouchdown(impact) {
+      thrusterFx.touchdown(impact)
+      audio.touchdown()
+    },
+    onRoll(direction) {
+      thrusterFx.roll(direction)
+      audio.takeoff()
+    },
   })
 
   function setMode(nextMode) {
@@ -173,6 +193,7 @@ export function createScene(canvas) {
 
     const start = geo.worldToLatLng(car.position.x, car.position.z)
     const target = geo.latLngToWorld(stop.lat, stop.lng)
+    platforms.placePad(target.x, target.z, car.position)
     const distanceM = Math.hypot(car.position.x - target.x, car.position.z - target.z)
     runner.addLeg(distanceM, rings.build(start, stop, distanceM))
   }
@@ -212,6 +233,7 @@ export function createScene(canvas) {
     rings.clear()
     cargo.clear()
     beacon.group.visible = false
+    platforms.hidePads()
   }
 
   function openMenu(location) {
@@ -231,12 +253,16 @@ export function createScene(canvas) {
     // Elke keer omrekenen: zo staat alles exact goed zodra de 3D-tiles geplaatst zijn
     const target = geo.latLngToWorld(stop.lat, stop.lng)
 
-    // De lichtzuil staat op de grond of op het dak van de bestemming
+    // Het platform staat boven de daken. Zolang je ver weg bent meten we opnieuw,
+    // want de stad laadt onderweg nog bij.
     beaconTimer -= delta
-    if (beaconTimer <= 0) {
-      beaconTimer = 1
-      beaconHeight = collider.topAt(target.x, target.z) ?? beaconHeight
-    }
+    const far = Math.hypot(car.position.x - target.x, car.position.z - target.z) > 60
+    const measure = beaconTimer <= 0 && (far || beaconHeight === 0)
+    if (measure) beaconTimer = 1
+    beaconHeight = platforms.updatePad(target.x, target.z, measure)
+    beacon.setDistance(
+      Math.hypot(car.position.x - target.x, car.position.z - target.z),
+    )
     beacon.group.position.set(target.x, beaconHeight, target.z)
     if (stop.kind === 'pickup') {
       cargo.placeWaitingFriend(
@@ -277,6 +303,9 @@ export function createScene(canvas) {
     const stop = runner.stop
     const telemetry = {
       speedKmh: Math.round(Math.abs(car.userData.speed ?? 0) * 3.6),
+      fps: quality.fps,
+      city: photoTiles?.getStatus() ?? null,
+      grounded: controls.flight.grounded,
       altitudeM: Math.max(0, Math.round(car.position.y)),
       durationSec: runner.durationSec,
       ringsHit: runner.ringsHit,
@@ -301,27 +330,39 @@ export function createScene(canvas) {
 
   // Startlocatie: het startscherm roept spawnAt(locatie) op.
   // Bij het laden starten we op ?start=... uit de URL, of anders op de Grote Markt.
-  const spawner = createSpawner({ car, photoTiles, geo })
+  const spawner = createSpawner({
+    car,
+    photoTiles,
+    geo,
+    findOpenDirection: (position) => collider.findOpenDirection(position),
+  })
   function spawnAt(location) {
     if (!spawner.spawnAt(location)) spawner.spawnAt(DEFAULT_START)
-    controls.place(car.position, 0)
+    controls.place(car.position, car.rotation.y)
   }
   const startId = new URLSearchParams(window.location.search).get('start')
   spawnAt(findStartLocation(startId) ?? DEFAULT_START)
 
   const cameraGoal = new THREE.Vector3()
+  const cameraOffset = new THREE.Vector3()
+  const lastCarPosition = new THREE.Vector3()
   const lookTarget = new THREE.Vector3()
   let lastTime = 0
 
-  // Gewone vlucht: 12 achter en 5 boven de auto, en vloeiend daarheen schuiven
+  // Laag achter de auto op straat, hoger in de lucht, en vloeiend daarheen schuiven
   function updateFollowCamera(delta) {
+    const height = THREE.MathUtils.smoothstep(car.userData.altitude ?? 0, 0, 14)
+    const radius = THREE.MathUtils.lerp(FOLLOW_GROUND.radius, FOLLOW_AIR.radius, height)
     cameraGoal.set(
-      Math.sin(car.rotation.y) * 12,
-      5,
-      Math.cos(car.rotation.y) * 12,
+      Math.sin(car.rotation.y) * radius,
+      THREE.MathUtils.lerp(FOLLOW_GROUND.height, FOLLOW_AIR.height, height),
+      Math.cos(car.rotation.y) * radius,
     )
-    cameraGoal.add(car.position)
-    camera.position.lerp(cameraGoal, 1 - Math.exp(-4 * delta))
+    // We dempen de afstand tot de auto, niet de plek zelf: anders raakt de camera
+    // bij hoge snelheid tientallen meters achterop
+    cameraOffset.copy(camera.position).sub(lastCarPosition)
+    cameraOffset.lerp(cameraGoal, 1 - Math.exp(-4 * delta))
+    camera.position.copy(car.position).add(cameraOffset)
 
     // Hoe sneller vooruit, hoe breder de kijkhoek (0 = stil, 1 = topsnelheid)
     const speedRatio = Math.max(0, car.userData.speed ?? 0) / MAX_SPEED
@@ -346,6 +387,7 @@ export function createScene(canvas) {
 
   renderer.setAnimationLoop((time) => {
     // time is in milliseconden; max 0.1 s zodat er niks verspringt na een pauze
+    const rawDelta = lastTime ? (time - lastTime) / 1000 : 0
     const delta = lastTime ? Math.min((time - lastTime) / 1000, 0.1) : 0
     lastTime = time
 
@@ -359,7 +401,13 @@ export function createScene(canvas) {
     }
     if (beacon.group.visible) beacon.update(delta)
     cargo.update(delta)
-    audio.update(Math.abs(car.userData.speed ?? 0) / MAX_SPEED, mode === 'flying')
+    const { flight } = controls
+    audio.update(
+      flight.speedRatio,
+      mode === 'flying',
+      flight.grounded ? flight.charge : 0.25 + Math.max(0, flight.climb) * 0.75,
+    )
+    quality.update(rawDelta, spawner.isWaiting())
     car.userData.animate(delta)
     carShadow.update(car)
 
@@ -368,16 +416,26 @@ export function createScene(canvas) {
       // wordt geladen, en we hebben de grond onder de auto nodig om te kunnen meten.
       orbitAngle += delta * 0.15
       camera.position.set(
-        car.position.x + Math.sin(orbitAngle) * 60,
-        60,
-        car.position.z + Math.cos(orbitAngle) * 60,
+        car.position.x + Math.sin(orbitAngle) * 80,
+        110,
+        car.position.z + Math.cos(orbitAngle) * 80,
       )
       camera.lookAt(car.position.x, 0, car.position.z)
     } else if (!menuCamera.update(delta)) {
       updateFollowCamera(delta)
     }
 
-    photoTiles?.update(delta)
+    lastCarPosition.copy(car.position)
+    thrusterFx.update(delta, camera, flight)
+    if (photoTiles) {
+      // 3 seconden vooruit kijken, zodat de stad klaar is voor je er bent
+      const ahead = (car.userData.speed ?? 0) * 3
+      photoTiles.setFocus(
+        car.position.x - Math.sin(car.rotation.y) * ahead,
+        car.position.z - Math.cos(car.rotation.y) * ahead,
+      )
+      photoTiles.update(delta)
+    }
 
     bloom.render()
   })

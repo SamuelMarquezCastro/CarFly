@@ -57,7 +57,7 @@ export function createCar() {
           // Eerst rond de eigen as draaien (x), daarna plat klappen (z)
           part.rotation.order = 'ZYX'
           const side = part.name.includes('left') ? 1 : -1
-          wheels.push({ part, side })
+          wheels.push({ part, side, front: part.name.includes('front') })
         }
 
         // Lichtgevende cyaan delen (hover-ringen, thrusters) krijgen de TSL-gloed
@@ -79,6 +79,8 @@ export function createCar() {
   )
 
   let fold = 0
+  let steer = 0
+  let squash = 0
   let elapsed = 0
 
   // Wordt elk frame opgeroepen vanuit create-scene.js
@@ -91,7 +93,10 @@ export function createCar() {
     // Wielen vloeiend plat klappen in de lucht, terug uitklappen op de grond
     fold = THREE.MathUtils.damp(fold, flying ? 1 : 0, 4, delta)
 
-    for (const { part, side } of wheels) {
+    // Voorwielen draaien mee als je stuurt op straat
+    steer = THREE.MathUtils.damp(steer, (car.userData.steer ?? 0) * (1 - fold), 9, delta)
+    for (const { part, side, front } of wheels) {
+      if (front) part.rotation.y = steer * 0.45
       part.rotation.z = fold * (Math.PI / 2) * side
       // Afstand / straal (±0,35 m) = hoeveel het wiel moet draaien
       part.rotation.x -= (speed * delta) / 0.35
@@ -99,8 +104,12 @@ export function createCar() {
 
     thrust.value = THREE.MathUtils.clamp(Math.abs(speed) / 60, 0, 1)
 
+    // Vering: zakt even door bij het laden van de stuwraketten en bij een landing
+    squash = THREE.MathUtils.damp(squash, car.userData.squash ?? 0, 14, delta)
+    car.userData.squash = THREE.MathUtils.damp(car.userData.squash ?? 0, 0, 5, delta)
     // Zachtjes op en neer zweven, alleen in de lucht
-    model.position.y = flying ? Math.sin(elapsed * 2) * 0.08 * fold : 0
+    const hover = flying ? Math.sin(elapsed * 2) * 0.08 * fold : 0
+    model.position.y = hover - squash * 0.12
   }
 
   return car

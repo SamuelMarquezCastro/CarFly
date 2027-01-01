@@ -1,4 +1,4 @@
-// Zet de auto op de grond van een gekozen startlocatie.
+// Zet de auto op straat op een gekozen startlocatie.
 //
 // Met 3D-tiles: we verplaatsen de hele wereld zodat de startplek op (0, 0, 0) ligt.
 // Daarna wachten we tot er tiles onder de auto geladen zijn, meten met een straal
@@ -13,11 +13,11 @@ const MEASURE_INTERVAL = 0.5
 // Eerst even wachten, zodat de tiles van de nieuwe plek zeker beginnen te laden
 const MIN_WAIT = 1.5
 // Duurt het laden langer? Dan nemen we de laatste meting
-const MAX_WAIT = 12
+const MAX_WAIT = 25
 // Nog altijd geen stad (bv. geen internet of fout token)? Dan toch laten vliegen
-const GIVE_UP = 25
+const GIVE_UP = 40
 
-export function createSpawner({ car, photoTiles, geo }) {
+export function createSpawner({ car, photoTiles, geo, findOpenDirection }) {
   let waiting = false
   let timer = 0
   let elapsed = 0
@@ -26,7 +26,8 @@ export function createSpawner({ car, photoTiles, geo }) {
 
   function placeOnGround(x, z, y) {
     car.position.set(x, y, z)
-    car.rotation.set(0, 0, 0)
+    // Kijk naar de kant met de meeste plaats, zodat je meteen kan rijden
+    car.rotation.set(0, findOpenDirection(car.position), 0)
     car.userData.altitude = 0
     car.userData.frozen = false
     waiting = false
@@ -77,7 +78,7 @@ export function createSpawner({ car, photoTiles, geo }) {
       if (groundY === null) {
         if (elapsed > GIVE_UP) {
           console.warn('Geen 3D-stad gevonden op de startplek; je start in de lucht.')
-          placeOnGround(0, 0, WAIT_HEIGHT)
+          placeOnGround(0, 0, 0)
         }
         return
       }

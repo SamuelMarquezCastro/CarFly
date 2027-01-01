@@ -1,8 +1,10 @@
 // Houdt één opdracht bij: welke stop is de volgende, ben je geland, en hoe goed deed je het?
 // Het resultaat sturen we later naar onze API (MongoDB).
 
-// Geland = binnen de lichtcirkel, bijna op de grond (of het dak) en bijna stil
-const LANDING_RADIUS = 30
+import { PAD_RADIUS } from './platforms.js'
+
+// Geland = op het platform, bijna op het dek en bijna stil
+const LANDING_RADIUS = PAD_RADIUS
 const LANDING_ALTITUDE = 2.5
 const LANDING_SPEED = 8
 // Je moet eerst echt vliegen voor een landing telt
