@@ -1,5 +1,15 @@
+@font-face {
+  font-family: 'Archivo';
+  src: url('./assets/fonts/archivo.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: block;
+}
+
 :root {
-  font-family: system-ui, sans-serif;
+  --sign-yellow: #ffc800;
+
+  font-family: 'Archivo', system-ui, sans-serif;
   color: #172a3a;
   background: #e9eadf;
 }
@@ -28,155 +38,42 @@ body {
   position: absolute;
   right: 1.5rem;
   bottom: 1.5rem;
-  width: clamp(280px, 28vw, 380px);
+  width: clamp(240px, 24vw, 340px);
 }
 
-#flight-hud {
-  display: grid;
-  gap: 0.2rem;
-  margin-bottom: 0.55rem;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid rgb(23 42 58 / 10%);
-  border-radius: 0.65rem;
-  background: rgb(255 255 255 / 94%);
-  box-shadow: 0 3px 12px rgb(23 42 58 / 16%);
-}
-
-.flight-hud__label {
-  color: #536873;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-#flight-distance {
-  color: #172a3a;
-  font-size: 1.05rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
+/* Zelfde stijl als de borden in het menu: zwart, geel en rechte hoeken */
 #map {
   position: relative;
   width: 100%;
-  height: clamp(190px, 28vh, 280px);
-  display: grid;
-  place-items: center;
+  height: clamp(180px, 27vh, 270px);
   overflow: hidden;
-  border: 3px solid #ffffff;
-  border-radius: 0.9rem;
+  border: 4px solid #000;
   background: #e9eadf;
-  color: #172a3a;
-  text-align: center;
-  box-shadow: 0 10px 32px rgb(23 42 58 / 20%);
-}
-
-#destination-panel {
-  position: absolute;
-  z-index: 3;
-  right: 0.6rem;
-  bottom: 0.6rem;
-  left: 0.6rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.65rem 0.75rem;
-  border: 1px solid rgb(23 42 58 / 10%);
-  border-radius: 0.65rem;
-  background: rgb(255 255 255 / 94%);
-  box-shadow: 0 3px 12px rgb(23 42 58 / 16%);
-  pointer-events: none;
-}
-
-#destination-panel[hidden],
-#destination-error[hidden] {
-  display: none;
-}
-
-.destination-panel__details {
-  display: grid;
-  gap: 0.15rem;
-  min-width: 0;
-  text-align: left;
-}
-
-.destination-panel__title {
-  color: #536873;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-#destination-coordinates {
-  color: #172a3a;
-  font-size: clamp(0.65rem, 0.8vw, 0.78rem);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-#destination-clear {
-  flex: 0 0 auto;
-  padding: 0.45rem 0.6rem;
-  border: 0;
-  border-radius: 0.45rem;
-  background: #f3e5e2;
-  color: #8d2929;
-  font: inherit;
-  font-size: 0.75rem;
-  font-weight: 650;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-#destination-clear:hover {
-  background: #ead0cb;
+  font-family: inherit;
 }
 
 #follow-car {
   position: absolute;
   z-index: 3;
   right: 0;
-  bottom: calc(100% + 0.65rem);
+  bottom: 100%;
   min-height: 2.5rem;
-  padding: 0.6rem 0.85rem;
+  padding: 0 1rem;
   border: 0;
-  border-radius: 0.6rem;
-  background: #173b57;
-  box-shadow: 0 4px 14px rgb(23 42 58 / 20%);
-  color: #ffffff;
+  background: var(--sign-yellow);
+  color: #000;
   font: inherit;
-  font-weight: 650;
+  font-weight: 700;
   cursor: pointer;
 }
 
-#follow-car:hover {
-  background: #245679;
-}
-
 #follow-car:focus-visible {
-  outline: 3px solid #f4b942;
-  outline-offset: 3px;
+  outline: 3px solid #fff;
+  outline-offset: -5px;
 }
 
 #follow-car[hidden] {
   display: none;
-}
-
-.destination-error {
-  position: absolute;
-  z-index: 4;
-  right: 0.6rem;
-  bottom: 0.6rem;
-  left: 0.6rem;
-  padding: 0.65rem 0.75rem;
-  border-radius: 0.65rem;
-  background: #fff0ef;
-  color: #8d2929;
-  font-size: 0.8rem;
-  text-align: left;
 }
 
 .destination-marker-icon {
@@ -188,9 +85,9 @@ body {
   display: block;
   width: 1.25rem;
   height: 1.25rem;
-  border: 3px solid #fff;
+  border: 3px solid #000;
   border-radius: 50% 50% 50% 0;
-  background: #df5b4b;
+  background: var(--sign-yellow);
   box-shadow: 0 2px 6px rgb(23 42 58 / 30%);
   transform: rotate(-45deg);
 }
@@ -204,22 +101,36 @@ body {
   display: block;
   width: 1.4rem;
   height: 1.8rem;
-  border: 2px solid #ffffff;
-  background: #d84f3f;
+  background: #000;
   clip-path: polygon(50% 0, 96% 100%, 50% 78%, 4% 100%);
   filter: drop-shadow(0 2px 3px rgb(23 42 58 / 45%));
   transform: rotate(var(--car-heading, 0deg));
 }
 
-@media (max-width: 600px) {
+/* Gsm of tablet: kleine kaart rechtsboven, want onderaan staan de knoppen om te sturen */
+@media (pointer: coarse), (max-width: 640px) {
   #map-widget {
+    top: 0.75rem;
     right: 0.75rem;
-    bottom: 0.75rem;
-    width: calc(100vw - 1.5rem);
+    bottom: auto;
+    width: 7.5rem;
   }
 
   #map {
-    height: clamp(190px, 28vh, 250px);
+    height: 7.5rem;
+    border-width: 3px;
   }
 
+  #map .leaflet-control-zoom {
+    display: none;
+  }
+
+  #map .leaflet-control-attribution {
+    font-size: 0.5rem;
+  }
+
+  #follow-car {
+    top: 100%;
+    bottom: auto;
+  }
 }
